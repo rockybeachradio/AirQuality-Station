@@ -1,21 +1,21 @@
 # AirQuality Station – CHANGELOG
 
-## v1.2.0 (2026-12-20) – Optimierung, WebUI-Auto-Update & Bereinigung
-- **HTTP Auto-Update mit konfigurierbarer WebUI-URL:**
-  - `http_request` (mit `buffer_size_rx: 2048`, `timeout: 15s`, `verify_ssl: false` für GitHub-Redirects und lokale HTTPS-Server) hinzugefügt.
-  - `ota: platform: http_request` (`id: ota_http`) parallel zu `platform: esphome` ergänzt; beide nutzen dieselben Display-Automationen (`on_begin`/`on_end`/`on_error`) und pausieren das 60s-Display-Intervall während eines Updates.
-  - `update: platform: http_request` (`id: firmware_update`, `update_interval: 6h`) mit `esphome.project.version` (`1.2.0`) für saubere Versionsprüfung via `manifest.json` eingerichtet.
-  - Neues WebUI-Textfeld **`Firmware Update URL`** (`id: ota_update_url`, `restore_value: true`), das die Manifest-URL per `id(firmware_update).set_source_url(x)` live und nach Neustarts übernimmt.
-  - Neuer WebUI-Button **`Check for Update`** (`id: button_check_update`) zum sofortigen Prüfen.
-- **Bereinigung & Verdrahtung von WebUI-Entities:**
-  - 8 ungenutzte Platzhalter-`text`-Entities (`sen55_refresh_interval_text`, `wifi_status_check_interval`, `web_username`, `web_password`, `ota_key_text`, `ha_key_text`, `ap_ssid_text`, `ap_password_text`), das ungenutzte `number`-Feld `screen_update_delay` sowie 3 ungenutzte Globals entfernt.
-  - `temperature_offset` aktiv als Filter auf den SEN55-Temperatursensor geschaltet.
-  - `full_screen_refresh_every` (Standard `30`) aktiv mit `epaper_display.set_full_update_every()` verdrahtet (inkl. Boot-Restore und Wiederherstellung nach manuellem Voll-Refresh).
-- **ESPHome 2026.12.1 Deprecation-Fixes:**
-  - SEN55 `voc`/`nox` auf `voc_index`/`nox_index` aktualisiert.
-  - `web_server.auth` explizit auf `type: digest` gestellt.
-  - Alle Zugangsdaten vollständig in `secrets.yaml` ausgelagert (GitHub-Version enthält nur Platzhalter).
-- **Validierung:** `esphome config` und `esphome compile` mit ESPHome 2026.12.1 (ESP-IDF 6.1.1) fehlerfrei (RAM 37,0 %, Flash 67,9 %).
+## v1.2.0 (2026-12-20) – Optimization, WebUI Auto-Update & Cleanup
+- **HTTP Auto-Update with WebUI-Configurable URL:**
+  - Added `http_request` (`buffer_size_rx: 2048`, `timeout: 15s`, `verify_ssl: false` to handle GitHub redirects and local HTTPS servers).
+  - Added `ota: platform: http_request` (`id: ota_http`) alongside `platform: esphome`, sharing display update automations (`on_begin`/`on_end`/`on_error`) and pausing the 60s display interval during updates.
+  - Added `update: platform: http_request` (`id: firmware_update`, `update_interval: 6h`) with `esphome.project.version` (`1.2.0`) for version checks via `manifest.json`.
+  - Added WebUI text entity **`Firmware Update URL`** (`id: ota_update_url`, `restore_value: true`) applying the manifest URL live and on boot via `set_source_url()`.
+  - Added WebUI button **`Check for Update`** (`id: button_check_update`) for on-demand checks.
+- **Entity Cleanup & Wiring:**
+  - Removed 8 unused placeholder `text` entities (`sen55_refresh_interval_text`, `wifi_status_check_interval`, `web_username`, `web_password`, `ota_key_text`, `ha_key_text`, `ap_ssid_text`, `ap_password_text`), unused `screen_update_delay`, and 3 unused globals.
+  - Wired **`Temperature offset (°C)`** (`id: temperature_offset`) as a live filter on the SEN55 temperature sensor.
+  - Wired **`Full screen refresh every`** (`id: full_screen_refresh_every`, default `30`) to `epaper_display.set_full_update_every()` on change, on boot, and after manual full refreshes.
+- **ESPHome 2026.12.1 Deprecation Fixes & Security:**
+  - Updated SEN55 `voc`/`nox` to `voc_index`/`nox_index`.
+  - Explicitly set `web_server.auth.type: digest`.
+  - Moved all credentials to `secrets.yaml` (committed file contains placeholders only).
+- **Build Verification:** `esphome config` and `esphome compile` pass with 0 errors on ESPHome 2026.12.1 (ESP-IDF 6.1.1; RAM 37.0%, Flash 67.9%).
 
 ---
 
