@@ -1,0 +1,8 @@
+.esphome/
+.pio/
+*.bin
+*.elf
+*.map
+*.log
+__pycache__/
+.DS_Store

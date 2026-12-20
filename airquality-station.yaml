@@ -1,0 +1,1326 @@
+##############################################################################################################################
+# ESP32, SEN55 AirQualits Sensor, Tocuh button
+# Homeassistant Verbindung, Webserver, OTA update
+#
+# Basierend auf: https://github.com/techdregs/SEN55-Air-Quality-Sensor/blob/main/SEN55.yaml
+##############################################################################################################################
+#
+# DISPLAY UPDATE STRATEGY (fix for "e-ink stops after ~24h"):
+#   - The ePaper is refreshed by ONE path only: the `interval:` below (every 60s) -> script update_epaper_display.
+#   - SEN55 sensor on_value automations do NOT trigger display updates anymore (they only feed graphs / HA / web UI).
+#   - SNTP on_time no longer triggers display updates (was stacking with sensor-triggered updates).
+#   - update_epaper_display uses `mode: single` -> overlapping refresh requests are skipped, never restarted mid-SPI.
+#   - While OTA runs or the device-info page is shown, the interval refresh is paused (globals flags).
+#   - No periodic reboot: graphs keep their 24h history in RAM.
+##############################################################################################################################
+#
+# Flashen von
+#Die YAML Datei ist für ESPhome.
+#Zum Kompilieren und flachen des ESP32 ist der "ESPhome device Builder".
+#Diesen gibt es als PlugIn für HomeAssistant oder als separat lauffähiges Docker-File.
+#
+#Siehe auch OneNote!
+#Siehe auch VSCode PlafromIO Project
+##############################################################################################################################
+
+
+##############################################################################################################################
+###### esphome declaration ######
+esphome:
+  name: airquality-station # Wird auch als mDNS Hostname
+  friendly_name: AirQuality Station
+  project:
+    name: "rockybeachradio.AirQuality-Station"
+    version: "${build_version}"
+
+  platformio_options:
+    board_build.flash_mode: dio
+      # DIO steht für Dual I/O (Dual Input/Output) und bezieht sich auf die Art und Weise, wie der Flash-Speicher und der ESP32 miteinander kommunizieren. Der DIO-Modus nutzt zwei Datenleitungen (MISO und MOSI) zum gleichzeitigen Lesen und Schreiben.
+#    platform_packages:
+#      - platformio/toolchain-riscv-esp @ ~1.80400.0
+        # Toolchain für RISC-V-Prozessoren (wie den ESP32-C6). Diese Toolchain enthält den Compiler, Linker, Assembler, etc. speziell für RISC-V-CPUs. ~1.80400.0 bedeutet: Nimm Version 1.80400.x (Patch-Updates erlaubt). Ohne diese Zeile würde PlatformIO versuchen, eine Standard-ESP32-Toolchain zu laden → inkompatibel mit dem C6.
+#      - platformio/framework-espidf @ ~5.1.0
+        # Das ist das ESP-IDF-Framework in Version 5.1.x, das mit dem ESP32-C6 funktioniert. Version 5.1 bringt offizielle Unterstützung für den ESP32-C6. ~5.1.0 heißt: benutze eine Version im Bereich 5.1.x, aber nicht 5.2 oder höher.
+
+
+  # Code to update the ePaper_display on boot
+  # Quelle: https://esphome.io/components/esphome.html#on-boot
+  on_boot:
+    - priority: -10
+      then:
+        - logger.log: "esphome:on_boot Aktualisierung des ePaper Displays."
+        - delay: 1s
+        - display.page.show: page_bootscreen
+        - delay: 200ms
+        - script.execute: update_epaper_display    # via single-mode script, so it cannot overlap with the 60s interval
+    - priority: -20
+      then:
+        - component.update: build_info    # Calls the text_senso build_info once to generate the build info.
+    - priority: -100
+      then:
+        - binary_sensor.template.publish:
+            id: ha_connected              # Einrückung zählt ab wort, nicht am -
+            state: OFF
+        - lambda: |-
+            const std::string &url = id(ota_update_url).state;
+            if (!url.empty()) {
+              id(firmware_update).set_source_url(url);
+            }
+            int full_every = (int) id(full_screen_refresh_every).state;
+            if (full_every >= 1) {
+              id(epaper_display).set_full_update_every((uint32_t) full_every);
+            }
+
+  on_shutdown:
+    - priority: 800
+      then:
+        # ??? Bewirkt leider keine Ausgabe auf dem ePaper Display !!!
+        - logger.log: "esphome:on_shutdown Aktualisierung das ePaper Displays."
+        - display.page.show: page_shutdownscreen
+        - component.update: epaper_display
+
+
+##############################################################################################################################
+###### ESP Board definition ######
+esp32:
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+
+##############################################################################################################################
+###### Bus connection definition ######
+# SEN55 connection
+i2c: # i2c Bus - Infos: https://esphome.io/components/i2c.html
+  sda: GPIO6 # ESP32-C6: PIN6 - ESP32-WROOM: PIN33 GPIO21 - # GPIOxx - data line of the I²C bus. Usually GPIO21 for ESP32 and GPIO4 for ESP8266.
+  scl: GPIO7 # ESP32-C6: PIN7 - ESP32-WROOM: PIN36 GPIO22 - # GPIOxx - clock line of the I²C bus. Usually GPIO22 for ESP32 and GPIO5 for ESP8266.
+  scan: true # If ESPHome should do a search of the I²C address space on startup. Defaults is "true"
+
+# ePaper Display connection
+spi: # SPI Bus - Infos: https://esphome.io/components/spi.html
+  clk_pin: GPIO18 # ESP32-WROOM: PIN30 GPIO18 - Is used to tell the receiving device when to read data. All devices on the bus can share this line. Sometimes also called SCK.
+  mosi_pin: GPIO19 # ESP32-WROOM: PIN31 GPIO19 - On Display: DIN. (aka SDO - Serial Data Out): Is used to send data from the controller (the ESP) to the peripheral device. All devices on the bus share this line.
+  # Weitere GPIO Konfifurationen beim Display setup unten im Code.
+
+
+##############################################################################################################################
+###### Onboard LED ######
+# !!! Not tested / Programmed
+#output:
+#  - platform: gpio
+#    pin: GPIO8          # or GPIO15 depending on your board
+#    id: onboard_led
+
+#light:
+#  - platform: binary
+#    name: "Onboard LED"
+#    output: onboard_led
+
+
+##############################################################################################################################
+###### External drivers ######
+# New Version of ePaper Display is not comaptible with current ESPhome driver. This is a beat driver.
+# Infos: https://github.com/esphome/esphome/pull/6209
+external_components:
+  - source: github://pr#6209
+    components: [ waveshare_epaper ]
+    refresh: always
+
+
+##############################################################################################################################
+###### Log file ######
+logger:
+  level: WARN   # Possible values: DEBUG, INFO, WARN, ERROR. WARN reduces CPU/heap load from log streaming (web UI + API).
+  #level: DEBUG # For debugging only. DEBUG logging over web_server/API adds load and was not needed for normal operation.
+
+
+##############################################################################################################################
+###### Debug Component ######
+debug:
+  update_interval: 60s
+
+
+##############################################################################################################################
+###### Enable Home Assistant API ######
+api:
+  port: 6053
+  encryption:
+    key: !secret api_encryption_key # Key aus ESPHome Builder (in secrets.yaml hinterlegen)
+  reboot_timeout: 0s                                    # Disables reboot when no API clients are connected
+  on_client_connected:
+    - binary_sensor.template.publish:
+        id: ha_connected                                # Einrückung zählt ab Wort, nicht am "-""
+        state: ON
+  on_client_disconnected:
+    - binary_sensor.template.publish:
+        id: ha_connected
+        state: OFF
+
+##############################################################################################################################
+###### Over the air update: ######
+  # https://esphome.io/components/ota/index.html
+http_request:
+  useragent: "esphome/airquality-station"
+  timeout: 15s
+  buffer_size_rx: 2048      # GitHub Release redirects exceed the default 512-byte buffer
+  buffer_size_tx: 1024
+  verify_ssl: false          # Allows GitHub Releases & local HTTPS servers without custom CA bundle
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+    on_begin: &ota_on_begin    # Show "updating…" immediately when OTA starts (from Web UI or elsewhere)
+      then:
+        - logger.log: "ota:on_begin - Aktualisiert das ePaper Display."
+        - globals.set:
+            id: global_bool_ota_in_progress    # pauses the 60s interval refresh during OTA
+            value: 'true'
+        - display.page.show: page_ota_update
+        - component.update: epaper_display
+    # on_progress removed: it triggered a full (blocking, multi-second) ePaper refresh on EVERY progress
+    # callback. This blocks the main loop during the upload and can make OTA fail/time out.
+    # The OTA page drawn in on_begin stays visible anyway (ePaper keeps its image without power/refresh).
+    on_end: &ota_on_end        # When OTA finishes successfully, show a short "rebooting…" page
+      then:
+        - display.page.show: page_rebootscreen
+        - component.update: epaper_display
+    on_error: &ota_on_error    # If something goes wrong, show a failure page
+      then:
+        - display.page.show: page_ota_failed
+        - component.update: epaper_display
+        - globals.set:
+            id: global_bool_ota_in_progress    # resume normal 60s refresh after a failed OTA
+            value: 'false'
+
+  - platform: http_request
+    id: ota_http
+    on_begin: *ota_on_begin
+    on_end: *ota_on_end
+    on_error: *ota_on_error
+
+##############################################################################################################################
+###### Auto-Update (HTTP Manifest, URL über WebUI konfigurierbar) ######
+# Prüft automatisch alle 6 Stunden auf neue Versionen; Installation erfolgt erst per Klick in WebUI/HA,
+# damit die 24h-Graph-Historie im RAM nicht ungefragt verloren geht.
+update:
+  - platform: http_request
+    id: firmware_update
+    name: "Firmware Update"
+    ota_id: ota_http
+    source: "https://github.com/rockybeachradio/AirQuality-Station/releases/latest/download/manifest.json"
+    update_interval: 6h
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+##############################################################################################################################
+###### WiFi ######
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: !secret ap_ssid
+    password: !secret ap_password
+
+##############################################################################################################################
+###### Fallback Hotspot ######
+captive_portal:   # Aufruf des fallback hosts
+
+
+##############################################################################################################################
+###### Web server ######
+# Web server configuration for OTA and Log viewing
+# https://esphome.io/components/web_server.html
+web_server:
+  port: 80 # https
+  # port: 443  # HTTPS runs on port 443
+  auth:
+    type: digest
+    username: !secret web_server_username # Username for the web interface
+    password: !secret web_server_password # Password for the web interface
+    # ssl_certificate: !include "ssl/server.crt"  # Path to certificate
+    # ssl_key: !include "ssl/server.key"  # Path to private key
+  version: 3              # (Optional, string): 1, 2 or 3. Version 1 displays as a table. Version 2 uses web components and has more functionality. Version 3 uses HA-Styling. Defaults to 2.
+  sorting_groups:
+    - id: sorting_group_sen55
+      name: "AirQuality"
+      sorting_weight: 10
+    - id: sorting_group_device_interaction
+      name: "Buttons"
+      sorting_weight: 20
+    - id: sorting_group_device_infos
+      name: "Device settings"
+      sorting_weight: 30
+
+
+##############################################################################################################################
+###### Globale Variable (eher Konstante) ######
+globals:
+  # Grenzwerte der einzelnen Messwerte. Ab hier wird z.B. Auf dem Display eine Warnung ausgegeben.
+  # Quelle: https://www.air-q.com/grenzwerte
+  - id: global_temp_min_threshold     # Temperature
+    type: float
+    restore_value: true
+    initial_value: '19.0' #°C
+  - id: global_temp_max_threshold
+    type: float
+    restore_value: true
+    initial_value: '22.0' #°C
+
+  - id: global_humidity_min_threshold   # Humidity - relative Luftfeuchtigkeit
+    type: float
+    restore_value: true
+    initial_value: '40.0' # % RH
+  - id: global_humidity_max_threshold
+    type: float
+    restore_value: true
+    initial_value: '60.0' # % RH
+
+  - id: global_voc_threshold    # VOC
+    type: float
+    restore_value: true
+    initial_value: '400' # ppm
+  - id: global_nox_threshold    # NOx
+    type: float
+    restore_value: true
+    initial_value: '40' #µg/m³
+
+  - id: global_pm1_threshold    # PM 1
+    type: float
+    restore_value: true
+    initial_value: '10.0'
+  - id: global_pm25_threshold   # PM .5
+    type: float
+    restore_value: true
+    initial_value: '15.0'
+  - id: global_pm4_threshold    # PM 4
+    type: float
+    restore_value: true
+    initial_value: '25.0'
+  - id: global_pm10_threshold   # PM 10
+    type: float
+    restore_value: true
+    initial_value: '40.0'
+
+  # Flags to pause the automatic 60s display refresh (see interval: section)
+  - id: global_bool_ota_in_progress     # true while an OTA upload is running
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: global_bool_info_page_active    # true while the temporary device-info page is shown
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+# Alle Zugangsdaten liegen in secrets.yaml (Vorlage: secrets.yaml.example)
+
+
+
+
+
+##############################################################################################################################
+###### Substituion (werden con compiler ersetzt) ######
+substitutions:
+  substit_sen55_refresh_interval: 60s   # Refresh intervall des Sensors
+  build_version: "1.2.0"
+
+##############################################################################################################################
+###### Variables (changeable in the webitnerface) ######
+
+# !!!
+# !!! Beispiel für mögliche fuktionsweise: sen55_refresh_interval
+# !!!
+
+# select - for adjustable options (drowpdown)
+#select:
+#  # Get value: lambda: 'return id(pump_mode).state == "Auto";'
+#  - platform: template
+#    name: "Pump Mode"
+#    id: pump_mode
+#    restore_value: true
+#    optimistic: true
+#    options:
+#      - "Manual"
+#      - "Auto"
+#      - "Disabled"
+
+# switch - for toggles
+#switch:
+#  # Get value: lambda: 'return id(pump_mode).state == "Auto";'
+#  - platform: template
+#    name: "Enable Logging"
+#    id: enable_logging
+#    restore_value: true
+#    optimistic: true
+#    turn_on_action:
+#      - logger.log: "Logging enabled!"
+#    turn_off_action:
+#      - logger.log: "Logging disabled!"
+
+
+
+# input_number - for adjustable numeric values
+number:
+  - platform: template
+    name: "Temperature offset (°C)"
+    id: temperature_offset
+    icon: mdi:thermometer-plus
+    min_value: -10
+    max_value: 10
+    step: 0.1
+    initial_value: 0
+    restore_value: true
+    optimistic: true
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+  - platform: template
+    name: "Full screen refresh every"
+    id: full_screen_refresh_every
+    icon: mdi:refresh-auto
+    min_value: 1
+    max_value: 120
+    step: 1
+    initial_value: 30
+    restore_value: true
+    optimistic: true
+    on_value:
+      then:
+        - lambda: |-
+            id(epaper_display).set_full_update_every((uint32_t) x);
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+
+# text - inputs for strings (WebUI configurable)
+text:
+  - platform: template
+    name: "Firmware Update URL"
+    id: ota_update_url
+    icon: mdi:cloud-download-outline
+    mode: text
+    min_length: 0
+    max_length: 255
+    restore_value: true
+    optimistic: true
+    initial_value: "https://github.com/rockybeachradio/AirQuality-Station/releases/latest/download/manifest.json"
+    on_value:
+      then:
+        - lambda: |-
+            if (!x.empty()) {
+              id(firmware_update).set_source_url(x);
+              ESP_LOGI("ota_url", "Firmware Update URL updated: %s", x.c_str());
+            }
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+
+#wifi_manager:
+#  enable_on_boot: false
+
+
+
+##############################################################################################################################
+###### Intervalle ######
+# Single, central display refresh path. Every 60s: show page_data_1 and refresh the ePaper ONCE.
+# (Sensors and SNTP no longer trigger display updates -> no stacked/overlapping refreshes.)
+interval:
+  - interval: 60s
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(global_bool_ota_in_progress) && !id(global_bool_info_page_active);'
+          then:
+            - display.page.show: page_data_1
+            - script.execute: update_epaper_display   # mode: single -> skipped if a refresh is still running
+
+
+##############################################################################################################################
+###### Time ######
+time:
+#  - platform: homeassistant
+#    # description: Pulls time from HomeAssistant
+#    id: homeassistant_time
+#    timezone: Europe/Berlin  # CET-1CEST,M3.5.0,M10.5.0/3
+
+  - platform: sntp
+    # description: NTP-Zeitserver für genaue Synchronisierung
+    id: ntp_time
+    timezone: Europe/Berlin # Passe deine Zeitzone an
+    servers:
+      - 0.pool.ntp.org
+      - 1.pool.ntp.org
+      - 2.pool.ntp.org
+    # on_time removed: the display is now refreshed only by the 60s `interval:` (see section "Intervalle").
+    # The old minute trigger stacked with the sensor-triggered updates and caused too many refreshes.
+    #on_time:
+    #  - seconds: 0
+    #    then:
+    #      - display.page.show: page_data_1
+    #      - script.execute: update_epaper_display
+
+
+##############################################################################################################################
+###### Buttons ######
+
+#button:   # When you press that button in the web UI, the ESP starts its own Wi-Fi configuration portal. You can connect, change credentials, IP, DHCO, Gateway, DNS, Hostname, and save — no reflashing needed.
+#  - platform: template
+#    name: "Start WiFi Manager"
+#    on_press:
+#      - wifi_manager.start: {}
+
+# Buttons which are accessible within HomeAssistant
+button: # Infos: https://esphome.io/components/button/
+  - platform: template # Template button platoform allows to create simple buttons out of just actions, It will automatically appear in HomeAssistant as a button.
+    name: "\u200ADisplay update"            # \u200A \u200B ... - Defines thee order in which the Buttons are Shwon in the WebUI.
+    id: button_display_update
+    #icon: mdi:reload
+    icon: mdi:autorenew
+    entity_category: config
+    on_press: # Autoamtion which will be performed when the button is pressed. The Automation is a line below.
+      - logger.log: "button:button_display_update - Forcing ONE full update to correct offsets / ghosting"
+      - lambda: |-
+          id(epaper_display).set_full_update_every(1);
+      - script.execute: update_epaper_display   # one refresh only (previously: component.update + script = 2 refreshes)
+      - script.wait: update_epaper_display
+      - lambda: |-
+          int full_every = (int) id(full_screen_refresh_every).state;
+          id(epaper_display).set_full_update_every(full_every >= 1 ? (uint32_t) full_every : 30);
+    web_server:
+      sorting_group_id: sorting_group_device_interaction        # Define to which group the button belongs to. Groups are defined in web_server definition
+  
+  - platform: template
+    name: "\u200BShow airquality"
+    id: button_show_airquality
+    icon: mdi:information-variant-box-outline
+    #entity_category: config
+    on_press:
+        - logger.log: "button:button_show_airquality ruft update_epaper_display auf"
+        - display.page.show: page_data_1
+        - script.execute: update_epaper_display
+    web_server:
+      sorting_group_id: sorting_group_device_interaction
+  
+  - platform: template
+    name: "\u200CShow device infos"
+    id: button_show_device_infos
+    icon: mdi:information-variant-box-outline
+    #entity_category: config
+    on_press:
+        - if:
+            condition:
+              lambda: 'return id(global_bool_info_page_active);'
+            then:
+              - logger.log: "button:button_show_device_infos - info page already shown, ignoring repeated press"
+            else:
+              - logger.log: "button:button_show_device_infos - zeigt page_device_info fuer 15s"
+              - globals.set:
+                  id: global_bool_info_page_active   # pauses the 60s interval refresh while info page is shown
+                  value: 'true'
+              - display.page.show: page_device_info
+              - script.execute: update_epaper_display
+              - delay: 15s
+              - display.page.show: page_data_1
+              - script.execute: update_epaper_display
+              - globals.set:
+                  id: global_bool_info_page_active
+                  value: 'false'
+    web_server:
+      sorting_group_id: sorting_group_device_interaction
+  
+  - platform: restart # resart button platform allows to restart the node remotely through HomeAssistant
+    name: "\u200ERestart" # Name des Buttons        # \u200D is used for the Touch-Button.
+    id: button_restart
+    web_server:
+      sorting_group_id: sorting_group_device_interaction
+  
+  - platform: shutdown # https://esphome.io/components/switch/shutdown.html
+    name: "\u200FShutdown"
+    id: button_shutdown
+    web_server:
+      sorting_group_id: sorting_group_device_interaction
+
+  - platform: template
+    name: "Check for Update"
+    id: button_check_update
+    icon: mdi:update
+    entity_category: config
+    on_press:
+      - logger.log: "button:button_check_update - Prüfe auf Firmware-Update"
+      - component.update: firmware_update
+    web_server:
+      sorting_group_id: sorting_group_device_infos   
+
+
+
+
+##############################################################################################################################
+###### Sensors ######
+# https://esphome.io/components/sensor/index.html
+sensor:
+  # SEN55
+  - platform: sen5x
+    id: sen55
+    acceleration_mode: low
+    store_baseline: true
+    address: 0x69 # i2C Adresse des Gerätes
+    update_interval: 15s
+    #update_interval: ${substit_sen55_refresh_interval} # Ist eine substitution. Da Variable noch nicht funktioniert.
+    #on_value:
+    #  then:
+    #    - lambda: |-
+    #        static unsigned long last = 0;
+    #        if ((millis() - last) > id(sen55_refresh_interval) * 1000) {
+    #          last = millis();
+    #          // Do your processing here
+    #          ESP_LOGI("sen55", "Processing SEN55 reading...");
+    #        }
+
+    temperature_compensation:
+      offset: -2.0
+      # Static correction added (or subtracted) to all measured temperatures. # 0 = no correction
+      normalized_offset_slope: 0
+      # Defines how the offset changes with airflow and environmental conditions. # 0 = disables the dynamic adjustment (static offset only)
+      time_constant: 0
+      # Defines how fast the compensation adapts to changing conditions.  # 0 = no temporal filtering (instant response)
+    
+    temperature:
+      name: "Temperature"
+      id: temp
+      icon: mdi:thermometer
+      # icon: mdi:thermometer-alert
+      accuracy_decimals: 1
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - lambda: 'return x + id(temperature_offset).state;'
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+
+    humidity:
+      name: "Humidity"
+      id: humidity
+      icon: mdi:water-percent
+      # icon: mdi:water-percent-alert
+      accuracy_decimals: 0    
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+
+    voc_index:
+      name: "VOC"
+      id: voc
+      icon: mdi:alpha-v-box
+      algorithm_tuning:
+        index_offset: 100
+        learning_time_offset_hours: 12
+        learning_time_gain_hours: 12
+        gating_max_duration_minutes: 180
+        std_initial: 50
+        gain_factor: 230
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+
+    nox_index:
+      name: "NOx"
+      id: nox
+      icon: mdi:alpha-n-box
+      algorithm_tuning:
+        index_offset: 100
+        learning_time_offset_hours: 12
+        learning_time_gain_hours: 12
+        gating_max_duration_minutes: 180
+        std_initial: 50
+        gain_factor: 230
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+
+    pm_1_0:
+      name: "PM <1µm Weight concentration" # The name for the sensor. At least one of id and name must be specified.
+      id: pm_1_0 # Manually specify the ID for code generation. At least one of id and name must be specified.
+      icon: mdi:chemical-weapon
+      accuracy_decimals: 1
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+         # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+    pm_2_5:
+      name: "PM <2.5µm Weight concentration"
+      id: pm_2_5
+      accuracy_decimals: 1
+      web_server:
+        sorting_group_id: sorting_group_sen55    
+      filters:                                            # 
+        - or:                                             # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}   # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%                                     # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+    pm_4_0:
+      name: "PM <4µm Weight concentration"
+      id: pm_4_0
+      accuracy_decimals: 1
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+    pm_10_0:
+      name: "PM <10µm Weight concentration"
+      id: pm_10_0
+      accuracy_decimals: 1
+      web_server:
+        sorting_group_id: sorting_group_sen55
+      filters:
+        - or:
+        # Pass forward a value with the first child filter that returns
+          - throttle: ${substit_sen55_refresh_interval}
+          # When this filter gets an incoming value, it checks if the last incoming value is at least specified time period old. If it is not older than the configured value, the value is not passed forward.
+          - delta: 1%
+          # This filter stores the last value passed through. If current value defiates more than x% from previous, the filter let it pass through.
+        #- delta: 10 # Absolute number as delta.
+      # on_value removed: sensor values no longer trigger ePaper refreshes (display is driven by the 60s interval).
+
+  - platform: uptime
+    # Uptime sensor  https://community.home-assistant.io/t/print-network-variables-on-display/406743/4
+    #name: ${upper_devicename} Uptime Internal
+    name: Uptime in seconds # The name for the sensor. At least one of id and name must be specified.
+    id: uptimeid
+    internal: False #True # Mark this component as internal. Internal components will not be exposed to the frontend (like Home Assistant). Only specifying an id without a name will implicitly set this to true.
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+    on_raw_value: # An automation to perform when a new value is received that hasn’t passed through any filters. See on_raw_value.
+      then:
+        - text_sensor.template.publish:
+            id: uptime_human
+            state: !lambda |- # Perform a advanced operations on the text sensor value. The input string is id(uptimeid).raw_state
+              int seconds = round(id(uptimeid).get_raw_state());
+              int days = seconds / (24 * 3600);
+              seconds = seconds % (24 * 3600);
+              int hours = seconds / 3600;
+              seconds = seconds % 3600;
+              int minutes = seconds /  60;
+              seconds = seconds % 60;
+              // The result of the lambda is used as the output (use return).
+              std::string out;
+              if (days)    out += std::to_string(days) + "d ";
+              if (hours)   out += std::to_string(hours) + "h ";
+              if (minutes) out += std::to_string(minutes) + "m ";
+              out += std::to_string(seconds) + "s";
+              return out;  // <-- return the std::string, no .c_str()
+
+  - platform: wifi_signal
+    # WiFi Signal sensor.
+    name: WiFi Signal
+    id: esphome_wifi_signal_strength
+    icon: mdi:wifi-strength-3
+    update_interval: 60s
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+  - platform: debug
+  # Memory monitoring
+    free:
+      name: "Free Heap (memory - RAM)"
+      id: free_heap
+      web_server:
+        sorting_group_id: sorting_group_device_infos
+    fragmentation:
+      name: "Heap Fragmentation"
+      id: heap_frag
+      web_server:
+        sorting_group_id: sorting_group_device_infos
+
+  - platform: template
+    name: "RAM Usage"
+    id: ram_usage_percent
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    icon: mdi:memory
+    lambda: |-
+      if (id(free_heap).has_state()) {
+        float used = 100.0 * (1.0 - (id(free_heap).state / 320000.0));
+        return used;
+      }
+      return NAN;
+    update_interval: 30s
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+########################################################
+binary_sensor:
+    # Touch Sensor
+  - platform: gpio
+    name: "\u200DTouch Sensor"      # \u200A \u200B ... - Defines thee order in which the Buttons are Shwon in the WebUI.
+    id: touch_sensor
+    pin: GPIO3  # ESP32-WROOM: PIN7 GPIO32 
+    icon: mdi:gesture-tap
+    device_class: "motion"        # use motion or another class, depending on the use case
+    web_server:
+      sorting_group_id: sorting_group_device_interaction
+    filters:
+      - delayed_on: 500ms         # delayed_on filter to debounce the signal, preventing multiple triggers from a single touch.
+    on_press:
+      - logger.log: "binary_touch_sensor Touch sensor pressed"
+      - button.press: button_show_device_infos
+
+  - platform: template
+    id: ha_connected
+    # Is updated via api:on_client:connected / on_client_disconnected.
+    name: "Home Assistant Connected"
+    device_class: connectivity
+    entity_category: diagnostic
+    icon: "mdi:home-assistant"
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+
+########################################################
+text_sensor:
+  # https://community.home-assistant.io/t/print-network-variables-on-display/406743/4
+  - platform: version
+    name: ESPHome Version
+    id: esphome_version
+    hide_timestamp: True
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+  - platform: wifi_info
+    ip_address:
+      name: IP
+      id: esphome_ip
+      icon: "mdi:ip-network" # Manually set the icon to use for the sensor in the frontend. Verschiedene möglichekiten: xx "xx" 'xx'
+      web_server:
+        sorting_group_id: sorting_group_device_infos
+    ssid:
+      name: SSID
+      id: esphome_ssid
+      icon: mdi:wifi
+      web_server:
+        sorting_group_id: sorting_group_device_infos
+    mac_address:
+      name: MAC
+      id: esphome_mac
+      icon: 'mdi:identifier'
+      web_server:
+        sorting_group_id: sorting_group_device_infos
+  - platform: template
+    # Der Wert wird durch "sensor:uptime:on_raw_value in uptime_human."
+    name: Uptime
+    id: uptime_human
+    icon: mdi:clock-start
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+  - platform: template
+    name: "Firmware Build"
+    id: build_info
+    icon: mdi:clock-outline
+    lambda: |-
+      //return {"${build_version} (" __DATE__ " " __TIME__ ")"};    // Returns: "Oct 24 2025 13:59:30"
+
+      // Define Month conversion
+      static const std::map<std::string, std::string> months = {
+        {"Jan","01"},{"Feb","02"},{"Mar","03"},{"Apr","04"},
+        {"May","05"},{"Jun","06"},{"Jul","07"},{"Aug","08"},
+        {"Sep","09"},{"Oct","10"},{"Nov","11"},{"Dec","12"}
+      };
+      
+      // Get values from C/C++ functions
+      std::string date = __DATE__;    //  __DATE__ = "Oct 24 2025"
+      std::string time = __TIME__;    //  __TIME__ = "13:59:30"
+      
+      // Extract: year, month, day
+      std::string mon = months.at(date.substr(0,3));
+      std::string day = date.substr(4,2);
+      std::string year = date.substr(7,4);
+      if (day[0] == ' ') day[0] = '0';            // ensure day always has two digits (pad with 0 if space)
+
+      // Extract: hour, minute, second
+      std::string hour = time.substr(0,2);
+      std::string minute = time.substr(3,2);
+      std::string second = time.substr(6,2);
+
+      // Creating Build Date Info
+      std::string build_date = year + "-" + mon + "-" + day + " " + hour + ":" + minute + ":" + second;
+
+      // Creating the output
+      return {std::string("${build_version}") + " " + build_date};
+
+    update_interval: 1h     # ensure it's evaluated at least once
+    web_server:
+      sorting_group_id: sorting_group_device_infos
+
+
+
+
+##############################################################################################################################
+###### Fonts ######
+# Infos: https://esphome.io/components/font.html
+font:
+  - file: "gfonts://Inter@700" # Laäd den Font "Intern" von Google-Fonts
+    id: small # Name in der der Font hier angesprochen werden kann
+    size: 30 # größe des darzustellenden Zeichen
+  - file: "gfonts://Inter@700"
+    id: tiny
+    size: 24
+  - file: "gfonts://Inter@700"
+    id: device_info
+    size: 20
+
+  # Include Material Design Icons font
+  # Infos to the materialdesign icons and how to create the ttf file: https://community.home-assistant.io/t/display-materialdesign-icons-on-esphome-attached-to-screen/199790/16
+  #- file: "fonts/materialdesignicons-webfont.ttf" # !!! File neetd to be laoded into the ESPhome directory. Download it from the link above and place it in the fonts directory of the ESP home driectory of the HomeAssistant setup.  
+  # Below a alternative, beasuse in ESPhome-Device-Builder in a Docker, I was not able to access the volume of the docker file:
+  # Icons: https://pictogrammers.com/ , http://materialdesignicons.com
+  - file: "https://cdn.jsdelivr.net/npm/@mdi/font@5.8.55/fonts/materialdesignicons-webfont.ttf"  # same font + version; old materialdesignicons.com URL returned HTTP 500 on a clean build # Quelle: https://community.home-assistant.io/t/display-materialdesign-icons-on-esphome-attached-to-screen/199790/4
+    id: font_mdi_small
+    size: 30
+    glyphs: &mdi-glyphs # Defines which Glyphs (Icons) are loaded from the TTF file to the ESP. So not all are loadaed, which seaves spache on the ESP32. "\U00 & icon.code" from materialsdesignicons.com
+      - "\U000F0510" # mdi:thermometer-lines
+      - "\U000F058E" # mdi:water-percent
+      - "\U000F0D7C" # mdi:grain
+      - "\U000F0B1D" # mdi:alpha-v-box
+      - "\U000F0B15" # mdi:alpha-n-box
+      - "\U000F0D77" # mdi:gesture-tap-hold
+      - "\U000F0741" # mdi:gesture-tap
+  - file: "https://cdn.jsdelivr.net/npm/@mdi/font@5.8.55/fonts/materialdesignicons-webfont.ttf"  # same font + version; old materialdesignicons.com URL returned HTTP 500 on a clean build
+    id: font_mdi_big
+    size: 50
+    glyphs: &mdi-big-glyphs
+      - "\U000F00A7" # mdi:biohazard
+      - "\U000F0C89" # mdi:hazard-lights
+      - "\U000F0210" # mdi:fan
+      - "\U000F0026" # mdi:alert
+      - "\U000F078F" # mdi:alarm-light
+  - file: "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: font_mdi_tiny
+    size: 20
+    glyphs: &mdi-tiny-glyphs
+      - "\U000F05A9" # mdi:wifi
+      - "\U000F16B5" # WiFi-alert
+      - "\U000F07D0" # home-assistant
+      - "\U000F1A47" # home-off-outline
+
+
+
+##############################################################################################################################
+###### scripts ######
+script: # Erstellt eine Skriptsektion
+  - id: update_epaper_display                        # Name der Scriptsektion
+    # description: Aktualisiert das Display umgehend.
+    # source: https://github.com/esphome/esphome/pull/6209#issuecomment-1982005377
+    mode: single                                    # Overlapping calls are skipped (never restarted mid-SPI/BUSY wait)
+    then:                                           # Folgend die Auflistung der aktionend die ausgeführt werden sollen
+      - logger.log: "script:update_epaper_display - Wurde aufgerufen. ePaper Display wird aktualisiert"
+      - component.update: epaper_display            # Aktualisiert die Komponenten mit der ID epaper_display
+
+  - id: queue_epaper_display_update
+    # NOTE: Not used by the automatic path anymore (sensors/SNTP no longer call it). Kept for manual/optional use.
+    # description: Aktualisiert das DIsplay mit einer Verzögerung 15 Sekunden (= delay: 15s). Wenn während der Verzögerung (delay) ein erneuter aufruf dieses scripts erfolgt, wird der Timer zurückgesetzt udn die aktualisierung verzügert.
+    # Grund: Verhindert dass das Display zu oft aktualisiert wird.
+    # soruce https://github.com/esphome/esphome/pull/6209#issuecomment-1982005377
+    mode: restart                                   # Wenn das Skript erneut aufgerufen wird, während es noch läuft (eg. der Delay noch runterzählt), wird die aktuelle Ausführung abgebrochen und das Skript sofort erneut gestartet.
+    then:
+      - logger.log: "script:queue_epaper_display_update - Wurde aufgerufen"
+      - delay: 60s                                 # Verzögerungsdauer in Sekunden (15s)
+      - logger.log: "script:queue_epaper_display_update: Wartezeit ist abgelaufen - ePaper Display wird aktualisiert. Anzeige von: page_data_1"
+      - display.page.show: page_data_1
+      - script.execute: update_epaper_display      # via single-mode script (no overlapping refresh)
+
+  # safe_restart: manual use only. NOT called automatically (a reboot would wipe the 24h graph history in RAM).
+  - id: safe_restart
+    mode: single
+    then:
+      - logger.log: "script:safe_restart - Shutdown-Screen anzeigen und dann neu starten."
+      - display.page.show: page_shutdownscreen
+      - component.update: epaper_display
+      - delay: 800ms                                # kurze Zeit geben, damit der Refresh durch ist
+      - button.press: button_restart
+
+
+##############################################################################################################################
+###### Graph - Make Temp Graph ######
+# https://www.youtube.com/watch?v=qJuF58CjwIA&t=183s
+graph: # component festlegen
+  - id: temp_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: temp
+        line_thickness: 2
+  - id: humidity_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: humidity
+        line_thickness: 2
+
+  - id: voc_graph  # name of the graph
+    duration: 24h  # how long to log
+    width: 200   # size of the graph
+    height: 30   # size of the graph
+    border: True   # shall it have a border
+    # many more options available
+    traces:
+      - sensor: voc # Sensor der dargestellt werden soll.
+        line_thickness: 2 # Liniendicke
+  - id: nox_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: nox
+        line_thickness: 2
+
+  - id: pm1_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: pm_1_0
+        line_thickness: 2
+  - id: pm25_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: pm_2_5
+        line_thickness: 2
+  - id: pm4_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: pm_4_0
+        line_thickness: 2
+  - id: pm10_graph
+    duration: 24h
+    width: 200
+    height: 30
+    border: True
+    traces:
+      - sensor: pm_10_0
+        line_thickness: 2
+
+
+##############################################################################################################################
+###### Display ######
+display: # Display Konfiguration
+  - platform: waveshare_epaper
+    # Infos:
+      # https://esphome.io/components/display/waveshare_epaper.html
+      # https://www.waveshare.com/wiki/E-Paper_Driver_HAT
+    id: epaper_display
+    model: 4.20in-v2 # Display modell. Steht auf dem Sticker auf der Rückseite des Displays.
+    # Original, working on ESP32-WROOM:
+    #model: 4.20in-v2 # Display modell. Steht auf dem Sticker auf der Rückseite des Displays.
+      # Das Modell v2 gibt es im offiziellen Treiber nicht. Daher wird der beta-treiber ganz oben von GitHub eingebunden.
+    cs_pin: GPIO5 #  ESP32-WROOM: PIN37 GPIO23 - (chip select) Is used to tell the receiving device when it should listen for data. Each device has an individual CS line. Sometimes also called SS. If the SPI bus has a single device, its CS pin can sometimes be connected to ground to tell it that it is always selected.
+    dc_pin: GPIO16 #  ESP32-WROOM: PIN9 GPIO25 - data / command
+    busy_pin:
+      number: GPIO10 # ESP32-WROOM: PIN10 GPIO26 - signalisiert dem Mikrocontroller, ob das Display gerade beschäftigt ist oder bereit für neue Befehle.. The BUSY pin. Defaults to not connected.
+      inverted: False # Wenn komische Refreshes passieren, auf True ändern
+      # If the log shows "Timeout while displaying image!" try `inverted: true`. Left at False on purpose,
+      # because the display worked correctly for ~24h with False (do not flip blindly).
+    reset_pin: GPIO4 # ESP32-WROOM: PIN11 GPIO27 - Setzt das display in einen definierten Anfangszustand.
+      # The RESET pin. Defaults to not connected. Make sure you pull this pin high (by connecting it to 3.3V with a resistor) if not connected to a GPIO pin. The 2.13” B74 and V2 display variants require the reset pin.
+      # Der regelmäßige Reset ist eine Vorsichtsmaßnahme, um eine stabile Funktion, korrekte Darstellung und fehlerfreie Initialisierung des ePaper-Displays zu gewährleisten. er BUSY-Pin dient als Rückmeldung des Displays, um unnötige Wartezeiten und Fehler zu vermeiden. Statt fixe Wartezeiten zu nutzen, kann das Programm einfach auf BUSY = LOW warten, bevor es mit dem nächsten Schritt fortfährt.
+    full_update_every: 30 #  (was 20; keep in sync with button_display_update restore value) wie oft ein komplettes Update (Full Refresh) bei einem Waveshare ePaper Display durchgeführt wird.
+      # 1 bei jedem mal komplett erneuern.
+      # 10: Das Display führt 9 partielle Updates durch, die schneller sind, aber Ghosting verursachen können. Beim 10ten Update erfolgt ein Full Refresh, um das Display vollständig zu erneuern.
+    reset_duration: 2ms # reset wird alle 2ms ausgeführt. Laut PR6209: 2ms
+    update_interval: never # Updated ONLY by the 60s `interval:` / buttons via script update_epaper_display
+    rotation: 0 # Drehen des Dipsloayinhaltes. Alle images in lambda werden um die Gradzahl gedreht.
+    
+    # setup_priority: -100
+    # initial_mode: 3 # ???
+    #display_mode: grayscale4 # ??? # display_mode: [ partial | full | fast | grayscale4 ] # https://github.com/esphome/esphome/pull/6209#issuecomment-2614225023
+
+    # AUFLÖSUNG des Display: 400 x300 pixel
+    # Infos: https://esphome.io/components/display/index.html#display-engine
+    # lambda - Teilt ESPhome mit, dass der darauf folgende Code als lambda interpretiert werden soll.
+   
+    ########################################################
+    pages:
+      ########################################################
+      # AirQuality screen
+      - id: page_data_1
+        lambda: |-
+          // WiFi Status
+          it.printf(
+            it.get_width(), 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")        // WiFi signal symbol
+          );
+
+          // Home Assistant connection status
+          it.printf(
+            it.get_width(), 30,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (id(ha_connected).state ? "\U000F07D0" : "\U000F1A47")        // HomeAssistant symbol: \U000F07D0 ; Not connected: \U000F1A47
+          );
+
+
+
+
+
+          // === Memory Status - Top Right (conditional) ===
+          float free_kb = id(free_heap).state / 1024.0;
+          float used_percent = 100.0 * (1.0 - (id(free_heap).state / 320000.0));  // approx total usable heap
+
+          // Options: true / false. Set to true to alway show memory percentage. Srt to false to only shwo when memory percentage is above 80%
+          bool show_memory = true;
+          if (used_percent > 80.0) {
+            show_memory = true;
+          }
+
+          if (show_memory) {
+            it.printf(10, 5, id(device_info), TextAlign::TOP_RIGHT, 
+                      "Mem: %.0f%%", used_percent);
+          }
+
+
+
+
+
+          // Warnzeichen bei schlechter Luft
+          if (
+            id(temp).state > id(global_temp_max_threshold) or 
+            id(humidity).state > id(global_humidity_max_threshold) or 
+            id(pm_1_0).state > id(global_pm1_threshold) or 
+            id(pm_2_5).state > id(global_pm25_threshold) or 
+            id(pm_4_0).state > id(global_pm4_threshold) or 
+            id(pm_10_0).state > id(global_pm10_threshold)
+            ){
+            it.printf(5, 18, id(font_mdi_big), TextAlign::TOP_LEFT,  "\U000F0026"); 
+          }
+          else {
+          }
+
+          // Date
+          it.strftime(200, 0, id(device_info), TextAlign::TOP_CENTER, "%A   %B %d, %Y", id(ntp_time).now());
+          // Time
+          it.strftime(200, 25, id(small), TextAlign::CENTER_HORIZONTAL, "%H:%M", id(ntp_time).now()); 
+
+          // Temperature
+          float temperature = id(temp).state;
+          //it.printf(0, 60, id(tiny), TextAlign::TOP_LEFT, "Temp.");                               // Text (links)
+          it.printf(60, 60, id(font_mdi_small), TextAlign::TOP_LEFT,  "\U000F0510");            // Symbol
+          it.printf(100, 60, id(tiny), COLOR_ON, TextAlign::TOP_LEFT, "%.1f°C", temperature);    // Value
+          it.graph(200, 60, id(temp_graph)); //Verlaufsgrafik (darunter)                                  // Graph
+
+          // Humidity
+          //it.printf(0, 90, id(tiny), TextAlign::TOP_LEFT, "Humidity");
+          it.printf(60, 90, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F058E"); 
+          it.printf(100, 90, id(tiny), COLOR_OFF, TextAlign::TOP_LEFT, "%.1f%%", id(humidity).state);
+          it.graph(200, 90, id(humidity_graph)); //Verlaufsgrafik (darunter)
+
+          // VOC
+          it.printf(0, 120, id(tiny), TextAlign::TOP_LEFT, "VOC");
+          it.printf(100, 120, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0B1D");
+          it.printf(140, 120, id(tiny), TextAlign::TOP_LEFT, "%.0f", id(voc).state);
+          it.graph(200, 120, id(voc_graph)); //Verlaufsgrafik (darunter)
+
+          // NOx
+          it.printf(0, 150, id(tiny), TextAlign::TOP_LEFT, "NOx");
+          it.printf(100, 150, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0B15");
+          it.printf(140, 150, id(tiny), TextAlign::TOP_LEFT, "%.0f", id(nox).state);
+          it.graph(200, 150, id(nox_graph)); 
+
+          // PM1 Particulates
+          it.printf(0, 180, id(tiny), TextAlign::TOP_LEFT, "PM 1.0");
+          it.printf(100, 180, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0D7C");  // Symbol with dots
+          it.printf(140, 180, id(tiny), TextAlign::TOP_LEFT, "%.1f", id(pm_1_0).state);
+          it.graph(200, 180, id(pm1_graph));
+
+          // PM2.5 Particulates
+          it.printf(0, 210, id(tiny), TextAlign::TOP_LEFT, "PM 2.5");
+          it.printf(100, 210, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0D7C");
+          it.printf(140, 210, id(tiny), TextAlign::TOP_LEFT, "%.1f", id(pm_2_5).state);
+          it.graph(200, 210, id(pm25_graph)); 
+
+          // PM4 Partiaculars
+          it.printf(0, 240, id(tiny), TextAlign::TOP_LEFT, "PM 4.0"); 
+          it.printf(100, 240, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0D7C"); 
+          it.printf(140, 240, id(tiny), TextAlign::TOP_LEFT, "%.1f", id(pm_4_0).state);
+          it.graph(200, 240, id(pm4_graph));
+
+          // PM10 Partiaculars
+          it.printf(0, 270, id(tiny), TextAlign::TOP_LEFT, "PM 10"); 
+          it.printf(100, 270, id(font_mdi_small), TextAlign::TOP_LEFT, "\U000F0D7C"); 
+          it.printf(140, 270, id(tiny), TextAlign::TOP_LEFT, "%.1f", id(pm_10_0).state);
+          it.graph(200, 270, id(pm10_graph));
+
+          //// === Memory Status (bottom right) ===
+          //it.printf(390, 285, id(device_info), TextAlign::BOTTOM_RIGHT, 
+          //          "Mem: %.0f KB (%.0f%%)", 
+          //          id(free_heap).state / 1024.0,
+          //          100.0 * (id(free_heap).state / 320000.0));  // ~320KB typical usable on C6
+
+      ########################################################
+      # Device info screen
+      - id: page_device_info
+        lambda: |-
+          // Davice Data
+          // Ausgabeformate: %s --> String; %f --> float; %2.2f --> 12.12;
+
+          // WiFi Status
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+
+          //id: User freindly name
+          it.printf(10, 10, id(device_info), TextAlign::TOP_LEFT, "UFN: ");
+          it.printf(150, 10, id(device_info), TextAlign::TOP_LEFT, "%s", App.get_friendly_name().c_str());
+
+          // Device name
+          it.printf(10, 30, id(device_info), TextAlign::TOP_LEFT, "Name: ");
+          it.printf(150, 30, id(device_info), TextAlign::TOP_LEFT, "%s", App.get_name().c_str());
+
+          // Uptime
+          it.printf(10, 50, id(device_info), TextAlign::TOP_LEFT, "Uptime:");
+          it.printf(150, 50, id(device_info), TextAlign::TOP_LEFT, "%s", id(uptime_human).state.c_str());
+
+          //id: esphome_ssid,
+          it.printf(10, 70, id(device_info), TextAlign::TOP_LEFT, "SSID: ");
+          it.printf(150, 70, id(device_info), TextAlign::TOP_LEFT, "%s", id(esphome_ssid).state.c_str());
+
+          //id: esphome_wifi_signal_strength
+          it.printf(10, 90, id(device_info), TextAlign::TOP_LEFT, "WiFi signal: ");
+          it.printf(150, 90, id(device_info), TextAlign::TOP_LEFT, "%.0f dB", id(esphome_wifi_signal_strength).state);
+
+          //id: esphome_ip
+          it.printf(10, 110, id(device_info), TextAlign::TOP_LEFT, "IP: ");
+          it.printf(150, 110, id(device_info), TextAlign::TOP_LEFT, "%s", id(esphome_ip).state.c_str());
+
+          //id: esphome_mac
+          it.printf(10, 130, id(device_info), TextAlign::TOP_LEFT, "MAC: ");
+          it.printf(150, 130, id(device_info), TextAlign::TOP_LEFT, "%s", id(esphome_mac).state.c_str());
+
+          //id: Connection status to Home Assistant
+          it.printf(10, 150, id(device_info), TextAlign::TOP_LEFT, "HA:");
+          it.printf(150, 150, id(device_info), TextAlign::TOP_LEFT, "%s", id(ha_connected).state ? "connected" : "not connected");
+
+          // id: esphome_version
+          it.printf(10, 170, id(device_info), TextAlign::TOP_LEFT, "ESPHome: ");
+          it.printf(150, 170, id(device_info), TextAlign::TOP_LEFT, "%s", id(esphome_version).state.c_str());
+
+          // id: AirQuality Station Version
+          it.printf(10, 190, id(device_info), TextAlign::TOP_LEFT, "AQS build: ");
+          it.printf(150, 190, id(device_info), TextAlign::TOP_LEFT, "%s", id(build_info).state.c_str());
+
+
+      ########################################################
+      # Boot screen
+      - id: page_bootscreen
+        lambda: |-
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+          it.printf(50, 110, id(tiny), TextAlign::TOP_LEFT, "Booting ..."); //Text (links);
+
+      ########################################################
+      # Shutdown screen
+      - id: page_shutdownscreen
+        lambda: |-
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+          it.printf(750, 110, id(tiny), TextAlign::TOP_LEFT, "Shutting down ..." ); //Text (links);
+
+      ########################################################
+      # Reboot screen
+      - id: page_rebootscreen
+        lambda: |-
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+          it.printf(750, 110, id(tiny), TextAlign::TOP_LEFT, "Rebooting ..." ); //Text (links);
+
+      ########################################################
+      # OTA update
+      - id: page_ota_update
+        lambda: |-
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+          it.printf(50, 110, id(tiny), TextAlign::TOP_LEFT, "OTA Update in progress ..."); //Text (links);
+      
+      ########################################################
+      # OTA failed
+      - id: page_ota_failed
+        lambda: |-
+          it.printf(
+            400, 0,
+            id(font_mdi_tiny), TextAlign::TOP_RIGHT,
+            (esphome::wifi::global_wifi_component->is_connected() ? "\U000F05A9" : "\U000F16B5")
+          );
+          it.printf(50, 110, id(tiny), TextAlign::TOP_LEFT, "OTA failed.");
+
+    # Zu Lambda:
+    # Zeitanzeige: https://esphome.io/components/time/#strftime
