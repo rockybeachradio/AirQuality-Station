@@ -1,5 +1,13 @@
 # AirQuality Station – CHANGELOG
 
+## v2.0.0-m1 (2026-12-21) – PlatformIO firmware scaffold (Milestone 1)
+- New PlatformIO + pioarduino **55.03.313** firmware for ESP32-C6 (Arduino Core 3.3.13 / ESP-IDF 5.5.6).
+- Custom 8 MB partition table with dual OTA slots and LittleFS.
+- SEN55 I²C driver, GxEPD2 4.2" V2 dashboard on a dedicated FreeRTOS task, 24 h RAM history with periodic LittleFS flush.
+- Wi-Fi manager with NVS + AP/captive portal, NTP, mDNS, HA MQTT discovery, REST API, optional webhook, WebUI, HTTP OTA.
+- Hardware watchdog enabled; no periodic reboot workaround.
+- v1.2.0 ESPHome configuration remains on `main`.
+
 ## v1.2.0 (2026-12-20) – Optimization, WebUI Auto-Update & Cleanup
 - **HTTP Auto-Update with WebUI-Configurable URL:**
   - Added `http_request` (`buffer_size_rx: 2048`, `timeout: 15s`, `verify_ssl: false` to handle GitHub redirects and local HTTPS servers).

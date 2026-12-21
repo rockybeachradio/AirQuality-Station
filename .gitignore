@@ -1,8 +1,12 @@
-.esphome/
 .pio/
+.vscode/
+.esphome/
 *.bin
 *.elf
 *.map
 *.log
 __pycache__/
 .DS_Store
+compile_commands.json
+.cache/
+.clangd/
