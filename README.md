@@ -1,128 +1,121 @@
-# AirQuality Station v2 (PlatformIO / ESP32-C6)
+# AirQuality Station v2 (ESP32-C6)
 
-Native C++ firmware for the AirQuality Station: **ESP32-C6**, **Sensirion SEN55**, and a **Waveshare 4.2" V2** e-paper panel. Milestone 1 is a compiling PlatformIO scaffold with sensor reads, a dedicated e-paper task, persistent 24 h history, Wi-Fi/captive portal, MQTT Home Assistant discovery, a local REST API, webhook push, WebUI, and HTTP OTA.
+Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station** built on an **ESP32-C6**, **Sensirion SEN55**, and a **Waveshare 4.2" V2** E-Paper display.
 
-The previous **v1.2.0 ESPHome** configuration remains on `main` (`airquality-station.yaml`). This branch is the v2 PlatformIO firmware.
+> **Flash directly in your browser (Chrome / Edge):**
+> **[Open the AirQuality Station WebFlasher](https://rockybeachradio.github.io/AirQuality-Station/)** — no PlatformIO, no local checkout, and no compilation required.
 
-## Hardware (verified)
+> **Legacy ESPHome v1:** The previous ESPHome firmware (`v1.2.0`) remains archived under tag [`v1.2.0`](https://github.com/rockybeachradio/AirQuality-Station/releases/tag/v1.2.0).
 
-| Component | Bus / function | ESP32-C6 GPIO |
+---
+
+## Hardware
+
+| Component | Bus / Function | ESP32-C6 GPIO |
 |---|---|---|
-| SEN55 | I²C SDA / SCL | GPIO6 / GPIO7 (address `0x69`) |
-| Waveshare 4.2" V2 | SPI CLK / MOSI | GPIO18 / GPIO19 |
-| Waveshare 4.2" V2 | CS / DC / RESET / BUSY | GPIO5 / GPIO16 / GPIO4 / GPIO10 |
+| Sensirion SEN55 | I²C SDA / SCL | GPIO6 / GPIO7 (address `0x69`) |
+| Waveshare 4.2" V2 E-Paper | SPI CLK / MOSI | GPIO18 / GPIO19 |
+| Waveshare 4.2" V2 E-Paper | CS / DC / RESET / BUSY | GPIO5 / GPIO16 / GPIO4 / GPIO10 |
 | Touch button | Active HIGH, 500 ms debounce | GPIO3 |
 
-Board: `esp32-c6-devkitc-1` (8 MB flash).
+- **Board:** `esp32-c6-devkitc-1` (8 MB flash)
+- **Resource usage (`v2.0.0`):** RAM **28.5%** (93,384 / 327,680 B), Flash **43.8%** (1,376,317 / 3,145,728 B)
 
-## Features (Milestone 1)
+---
 
-- PlatformIO + **pioarduino 55.03.313** (Arduino Core **3.3.13**, ESP-IDF **5.5.6**)
-- Custom partition table with dual OTA slots and LittleFS
-- SEN55: PM1.0, PM2.5, PM4.0, PM10, humidity, temperature, VOC index, NOx index
-- Hardware temperature compensation `-2.0 °C` (same as v1) plus a WebUI/NVS software offset
-- GxEPD2 dashboard with current readings and 24 h trend graphs
-- Partial refresh every 60 s; full refresh every 30 updates by default
-- GPIO3 touch shows a 15 s device-info page; display updates pause during OTA
-- Dedicated FreeRTOS task for e-paper SPI/BUSY waits
-- Hardware watchdog enabled; no periodic reboot
-- 24 h history in RAM, flushed to LittleFS every 20 minutes
-- Wi-Fi credentials in NVS; AP + captive portal when unconfigured or STA fails
-- NTP (`Europe/Berlin`) and mDNS (`airquality-station.local`)
-- Home Assistant MQTT Auto-Discovery
-- REST API: `GET /api/status`, `GET /api/history`, `POST /api/refresh`, `POST /api/settings`
-- Optional HTTP webhook for Homey Pro
-- Embedded WebUI for live readings, settings, manual refresh, and firmware upload
+## Features
 
-## WebFlasher (no PlatformIO required)
+- **Platform:** PlatformIO + `pioarduino` **55.03.313** (Arduino Core **3.3.13**, ESP-IDF **5.5.6**), custom dual-OTA + LittleFS partition table
+- **All 8 SEN55 measurements:** PM1.0, PM2.5, PM4.0, PM10, humidity, temperature, VOC index, and NOx index
+- **Temperature calibration:** `-2.0 °C` hardware compensation plus an additional WebUI/NVS software offset
+- **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
+- **Dedicated FreeRTOS display task:** SPI and BUSY waits never block sensor reads, Wi-Fi, MQTT, or the web server; display updates pause automatically during OTA
+- **Touch button (GPIO3):** Opens a 15-second device-info page
+- **Persistent 24h history:** Ring buffer in RAM flushed to LittleFS every 20 minutes so graphs survive reboots and OTA updates without wearing out flash
+- **Long-term stability:** Hardware task watchdog enabled, no periodic reboot workaround
+- **Zero hardcoded secrets:** Wi-Fi, MQTT, and webhook settings are stored in NVS via the built-in WebUI or AP captive portal
+- **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
+- **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI
 
-Firmware **v2.0.0-beta.1** can be installed from Chrome or Edge with a USB-C **data** cable. The committed `webflasher/` images and `manifest.json` are enough; you do not need to compile first.
+---
 
-### Local WebFlasher (works while the repository is private)
+## Flashing
 
-```bash
-git clone https://github.com/rockybeachradio/AirQuality-Station.git
-cd AirQuality-Station
-git checkout cursor/v2-platformio-27a6
-python3 -m http.server 8000
-```
+### Option 1: Browser WebFlasher (Recommended)
 
-Open [http://localhost:8000](http://localhost:8000), click **Install**, and select the ESP32-C6 serial port. Localhost is required because WebUSB does not run from a `file://` page.
+1. Connect the ESP32-C6 to your computer with a **USB-C data cable**.
+2. Open the **[AirQuality Station WebFlasher](https://rockybeachradio.github.io/AirQuality-Station/)** in **Chrome** or **Edge**.
+3. Click **Install**, select the ESP32-C6 serial port, and follow the prompts.
 
-### GitHub Pages
+### Option 2: `esptool` with Pre-Built Release Binaries
 
-When Pages is enabled for this repository, open the published site and use the same **Install** button. Relative paths (`manifest.json`, `webflasher/*.bin`) work on both Pages and the local server.
-
-After flashing, the first boot with empty NVS starts the open AP **`AirQuality-Station`**. Join it, complete the captive portal, and save Wi-Fi. Once the station is on your LAN it is at `http://airquality-station.local/`.
-
-## Build and flash with PlatformIO
-
-1. Install [PlatformIO Core](https://platformio.org/install/cli).
-2. Clone this branch and build:
+Download `firmware.factory.bin` from the [latest GitHub Release](https://github.com/rockybeachradio/AirQuality-Station/releases/latest) and flash it at offset `0x0`:
 
 ```bash
-git clone https://github.com/rockybeachradio/AirQuality-Station.git
-cd AirQuality-Station
-git checkout cursor/v2-platformio-27a6  # v2 firmware branch; `main` keeps ESPHome v1.2.0
-pio run
+esptool.py --chip esp32c6 write_flash 0x0 firmware.factory.bin
 ```
 
-`pio run` also refreshes `webflasher/` (`bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `AirQualityStation.bin`), updates `manifest.json` / `version.json`, and writes gitignored artifacts under `releases/<version>/` (`firmware.factory.bin`, `firmware.ota.bin` + MD5).
+### First Boot & Wi-Fi Setup
 
-3. Flash firmware and (optional) an empty LittleFS image:
+On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it, enter your Wi-Fi credentials in the captive portal, and save. Once connected to your LAN, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page).
 
-```bash
-pio run -t upload
-pio run -t uploadfs
-```
+---
 
-No real credentials are stored in this repository. Wi-Fi, MQTT, and webhook secrets are entered in the WebUI and kept in NVS.
+## Smart Home Integrations
 
-## REST API
+### Homey Pro (Companion App)
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/status` | Live readings, Wi-Fi/MQTT state, firmware |
-| GET | `/api/history` | 24 h ring buffer as JSON |
-| POST | `/api/refresh` | Force a full e-paper refresh |
-| POST | `/api/settings` | Update Wi-Fi, MQTT, webhook, offset, refresh interval |
-| POST | `/update` | HTTP OTA (`firmware.bin` multipart upload) |
+Use the dedicated Homey Pro SDK v3 app: **[HomeyPro-AirQuality-Station-App](https://github.com/rockybeachradio/HomeyPro-AirQuality-Station-App)**.
 
-`POST /api/settings` accepts JSON. Omit password fields to leave stored secrets unchanged.
+- Connects **locally** over mDNS (`airquality-station.local`) or manual IP via `GET /api/status` and `GET /api/history` — no cloud or MQTT broker required.
+- Exposes all 8 SEN55 sensors and Wi-Fi RSSI in a single native device tile with long-term **Homey Insights** history, EN/DE Flow cards, and a **Homey Dashboard Widget** with a 24 h trend sparkline.
+- Alternatively, configure the firmware's optional **HTTP Webhook** in the WebUI to push JSON snapshots every 60 s directly to a Homey Flow.
 
-## Home Assistant MQTT
+### Home Assistant (MQTT Auto-Discovery)
 
-Enable MQTT in the WebUI. Discovery topics use prefix `homeassistant` and node `airquality-station`. State is published as JSON on `airquality-station/state`. Commands:
+Enable MQTT in the WebUI and enter your broker credentials. The station publishes Home Assistant MQTT Auto-Discovery configs under prefix `homeassistant` (node `airquality-station`) and state JSON on `airquality-station/state`.
 
+Command topics:
 - `airquality-station/cmd/refresh`
 - `airquality-station/cmd/temp_offset`
 - `airquality-station/cmd/full_refresh`
 
-## Homey Pro Integration
+---
 
-The companion Homey Pro app lives at [rockybeachradio/Homey-AirQuality-Station](https://github.com/rockybeachradio/Homey-AirQuality-Station).
+## Local REST API
 
-It connects **locally** to the station over mDNS (`airquality-station.local`) and the REST JSON API:
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/status` | Live SEN55 readings, Wi-Fi/MQTT state, firmware version |
+| `GET` | `/api/history` | 24 h ring buffer as JSON |
+| `POST` | `/api/refresh` | Trigger an immediate full E-Paper refresh |
+| `POST` | `/api/settings` | Update Wi-Fi, MQTT, webhook, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
+| `POST` | `/update` | HTTP OTA firmware upload (`firmware.ota.bin` multipart) |
 
-- `GET /api/status` — live SEN55 readings and device state
-- `GET /api/history` — 24 h ring buffer
+---
 
-The Homey app stores native **Insights** history and can show a dashboard widget. No cloud relay is required; Homey Pro and the station only need to share the same LAN.
+## Building from Source (PlatformIO)
 
-The firmware can also push the same snapshot to an optional webhook URL every 60 s if you prefer a Homey flow over the companion app.
+1. Install [PlatformIO Core](https://platformio.org/install/cli).
+2. Clone `main` and build:
 
-## Stability notes
+```bash
+git clone https://github.com/rockybeachradio/AirQuality-Station.git
+cd AirQuality-Station
+pio run
+```
 
-- Display SPI and BUSY waits run only on the e-paper task, so sensor reads, Wi-Fi, MQTT, and HTTP stay responsive.
-- History is accumulated in RAM and written to LittleFS every 20 minutes to limit flash wear.
-- The task watchdog resets a hung firmware image. There is no timed reboot workaround.
-- v1 ESPHome files (`airquality-station.yaml`, `secrets.yaml`) stay in the tree as the previous-generation reference.
+`pio run` automatically updates `webflasher/` (`bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `AirQualityStation.bin`), `manifest.json`, and `version.json`, and outputs gitignored release artifacts under `releases/<version>/` (`firmware.factory.bin`, `firmware.ota.bin`, MD5).
 
-## Pinning
+3. Upload via USB:
 
-`platformio.ini` pins:
+```bash
+pio run -t upload
+```
 
-- platform: `pioarduino/platform-espressif32` release **55.03.313**
-- GxEPD2 1.6.9, Adafruit GFX 1.12.4
-- Sensirion I2C SEN5X 0.3.0 + Sensirion Core 0.7.3
-- ArduinoJson 7.4.2, PubSubClient 2.8
+### Pinned Dependencies (`platformio.ini`)
+
+- Platform: `pioarduino/platform-espressif32` **55.03.313**
+- `GxEPD2` 1.6.9, `Adafruit GFX` 1.12.4
+- `Sensirion I2C SEN5X` 0.3.0, `Sensirion Core` 0.7.3
+- `ArduinoJson` 7.4.2, `PubSubClient` 2.8
