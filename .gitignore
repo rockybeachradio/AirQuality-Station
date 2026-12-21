@@ -1,8 +1,17 @@
-.esphome/
 .pio/
+.vscode/
+.esphome/
 *.bin
 *.elf
 *.map
 *.log
 __pycache__/
 .DS_Store
+compile_commands.json
+.cache/
+.clangd/
+releases/
+
+# Keep the committed WebFlasher images so GitHub Pages / local flashing works.
+!webflasher/
+!webflasher/*.bin
