@@ -10,3 +10,8 @@ __pycache__/
 compile_commands.json
 .cache/
 .clangd/
+releases/
+
+# Keep the committed WebFlasher images so GitHub Pages / local flashing works.
+!webflasher/
+!webflasher/*.bin

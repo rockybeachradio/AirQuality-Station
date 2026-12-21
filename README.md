@@ -34,7 +34,28 @@ Board: `esp32-c6-devkitc-1` (8 MB flash).
 - Optional HTTP webhook for Homey Pro
 - Embedded WebUI for live readings, settings, manual refresh, and firmware upload
 
-## Build and flash
+## WebFlasher (no PlatformIO required)
+
+Firmware **v2.0.0-beta.1** can be installed from Chrome or Edge with a USB-C **data** cable. The committed `webflasher/` images and `manifest.json` are enough; you do not need to compile first.
+
+### Local WebFlasher (works while the repository is private)
+
+```bash
+git clone https://github.com/rockybeachradio/AirQuality-Station.git
+cd AirQuality-Station
+git checkout cursor/v2-platformio-27a6
+python3 -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000), click **Install**, and select the ESP32-C6 serial port. Localhost is required because WebUSB does not run from a `file://` page.
+
+### GitHub Pages
+
+When Pages is enabled for this repository, open the published site and use the same **Install** button. Relative paths (`manifest.json`, `webflasher/*.bin`) work on both Pages and the local server.
+
+After flashing, the first boot with empty NVS starts the open AP **`AirQuality-Station`**. Join it, complete the captive portal, and save Wi-Fi. Once the station is on your LAN it is at `http://airquality-station.local/`.
+
+## Build and flash with PlatformIO
 
 1. Install [PlatformIO Core](https://platformio.org/install/cli).
 2. Clone this branch and build:
@@ -46,14 +67,14 @@ git checkout cursor/v2-platformio-27a6  # v2 firmware branch; `main` keeps ESPHo
 pio run
 ```
 
+`pio run` also refreshes `webflasher/` (`bootloader.bin`, `partitions.bin`, `boot_app0.bin`, `AirQualityStation.bin`), updates `manifest.json` / `version.json`, and writes gitignored artifacts under `releases/<version>/` (`firmware.factory.bin`, `firmware.ota.bin` + MD5).
+
 3. Flash firmware and (optional) an empty LittleFS image:
 
 ```bash
 pio run -t upload
 pio run -t uploadfs
 ```
-
-The first boot with empty NVS starts the open AP **`AirQuality-Station`**. Join it, open `http://192.168.4.1/`, and save your Wi-Fi credentials. After STA connects, the station is at `http://airquality-station.local/`.
 
 No real credentials are stored in this repository. Wi-Fi, MQTT, and webhook secrets are entered in the WebUI and kept in NVS.
 
@@ -77,10 +98,18 @@ Enable MQTT in the WebUI. Discovery topics use prefix `homeassistant` and node `
 - `airquality-station/cmd/temp_offset`
 - `airquality-station/cmd/full_refresh`
 
-## Homey Pro
+## Homey Pro Integration
 
-- Poll `GET /api/status` and `GET /api/history`
-- Or enable the optional webhook URL; the station POSTs a JSON snapshot every 60 s
+The companion Homey Pro app lives at [rockybeachradio/Homey-AirQuality-Station](https://github.com/rockybeachradio/Homey-AirQuality-Station).
+
+It connects **locally** to the station over mDNS (`airquality-station.local`) and the REST JSON API:
+
+- `GET /api/status` — live SEN55 readings and device state
+- `GET /api/history` — 24 h ring buffer
+
+The Homey app stores native **Insights** history and can show a dashboard widget. No cloud relay is required; Homey Pro and the station only need to share the same LAN.
+
+The firmware can also push the same snapshot to an optional webhook URL every 60 s if you prefer a Homey flow over the companion app.
 
 ## Stability notes
 

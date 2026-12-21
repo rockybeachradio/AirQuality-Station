@@ -1,5 +1,10 @@
 # AirQuality Station – CHANGELOG
 
+## v2.0.0-beta.1 (2026-12-21) – WebFlasher and release packaging
+- Added ESP Web Tools flasher (`index.html`, `manifest.json`, committed `webflasher/` images).
+- `copy_release.py` post-build script copies bootloader/partitions/boot_app0/app images, updates version metadata, and writes `releases/<version>/` factory + OTA artifacts.
+- Firmware version is now `2.0.0-beta.1`.
+
 ## v2.0.0-m1 (2026-12-21) – PlatformIO firmware scaffold (Milestone 1)
 - New PlatformIO + pioarduino **55.03.313** firmware for ESP32-C6 (Arduino Core 3.3.13 / ESP-IDF 5.5.6).
 - Custom 8 MB partition table with dual OTA slots and LittleFS.

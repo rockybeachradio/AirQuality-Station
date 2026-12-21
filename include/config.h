@@ -5,8 +5,11 @@
 // -----------------------------------------------------------------------------
 // Firmware identity
 // -----------------------------------------------------------------------------
+#ifndef FW_VERSION
+#define FW_VERSION "2.0.0-beta.1"
+#endif
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "2.0.0-m1"
+#define FIRMWARE_VERSION FW_VERSION
 #endif
 
 static constexpr const char *kFirmwareName = "AirQuality Station";
