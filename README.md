@@ -1,6 +1,6 @@
 # AirQuality Station v2 (ESP32-C6)
 
-Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station** built on an **ESP32-C6**, **Sensirion SEN55**, and a **Waveshare 4.2" V2** E-Paper display.
+Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station** built on an **ESP32-C6**, **Sensirion SEN55**, a **Waveshare 4.2" V2** E-Paper display, and a separate **5 V USB-C PD** power board.
 
 > **Flash directly in your browser (Chrome / Edge):**
 > **[Open the AirQuality Station WebFlasher](https://rockybeachradio.github.io/AirQuality-Station/)** — no PlatformIO, no local checkout, and no compilation required.
@@ -11,15 +11,73 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 
 ## Hardware
 
-| Component | Bus / Function | ESP32-C6 GPIO |
-|---|---|---|
-| Sensirion SEN55 | I²C SDA / SCL | GPIO6 / GPIO7 (address `0x69`) |
-| Waveshare 4.2" V2 E-Paper | SPI CLK / MOSI | GPIO18 / GPIO19 |
-| Waveshare 4.2" V2 E-Paper | CS / DC / RESET / BUSY | GPIO5 / GPIO16 / GPIO4 / GPIO10 |
-| Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
+### Bill of Materials
+
+| Component | Role |
+|---|---|
+| ESP32-C6 DevKitC-1 | Controller (`esp32-c6-devkitc-1`, 8 MB flash) |
+| 5 V USB-C PD power board | Separate supply, configured / fixed at **5 V** output |
+| Sensirion SEN55 | PM1.0–PM10, humidity, temperature, VOC, and NOx (I²C address `0x69`) |
+| Waveshare 4.2" V2 E-Paper | 400×300 SPI display |
+| HW-763 (TTP223) | Capacitive touch button |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
 - **Resource usage (`v2.3.1`):** RAM **32.4%** (106,176 / 327,680 B), Flash **48.3%** (1,519,507 / 3,145,728 B)
+
+### Wiring Diagram
+
+![Wiring Diagram](docs/images/wiring-diagram.png)
+
+The station is powered from a **separate 5 V USB-C PD board**. That board’s `5V` rail feeds the ESP32-C6 `5V` pin and the SEN55 `VDD` pin. The ESP32-C6 onboard regulator then supplies a regulated `3V3` rail for the E-Paper and the touch button. All modules share a common `GND`.
+
+### Power Distribution
+
+| From | To | Notes |
+|---|---|---|
+| USB-C PD `5V` | ESP32-C6 `5V` | Feeds the onboard 3.3 V regulator so `3V3` stays at 3.3 V |
+| USB-C PD `5V` | SEN55 `VDD` | SEN55 needs **4.5–5.5 V** for the fan and laser |
+| USB-C PD `GND` | ESP32-C6, SEN55, E-Paper, TTP223 `GND` | Common ground |
+| ESP32-C6 `3V3` | Waveshare 4.2" V2 `VCC` | Display logic and panel supply |
+| ESP32-C6 `3V3` | HW-763 (TTP223) `VCC` | **3.3 V only** |
+
+> **Safety:** Do **not** power the TTP223 from 5 V. Its `I/O` pin outputs `VCC` level, and ESP32-C6 GPIOs are strictly **3.3 V** (not 5 V tolerant).
+
+### Pinout
+
+Pin assignments match `include/config.h`.
+
+**Sensirion SEN55** (I²C, address `0x69`):
+
+| SEN55 pin | Connection |
+|---|---|
+| `VDD` | USB-C PD `5V` |
+| `GND` | Common `GND` |
+| `SDA` | ESP32-C6 `GPIO6` (3.3 V logic) |
+| `SCL` | ESP32-C6 `GPIO7` (3.3 V logic) |
+| `SEL` | `GND` (selects I²C mode) |
+
+**Waveshare 4.2" V2 E-Paper** (SPI):
+
+| E-Paper pin | Connection |
+|---|---|
+| `VCC` | ESP32-C6 `3V3` |
+| `GND` | Common `GND` |
+| `CLK` | `GPIO18` |
+| `DIN` (`MOSI`) | `GPIO19` |
+| `CS` | `GPIO5` |
+| `DC` | `GPIO16` (labeled **`TX`** on ESP32-C6 DevKitC-1) |
+| `RST` | `GPIO4` |
+| `BUSY` | `GPIO10` (not inverted) |
+
+**HW-763 (TTP223) capacitive touch button** (jumpers `A` and `B` open = Active-HIGH, Momentary):
+
+| TTP223 pin | Connection |
+|---|---|
+| `VCC` | ESP32-C6 `3V3` (**3.3 V only**) |
+| `GND` | Common `GND` |
+| `I/O` | ESP32-C6 `GPIO3` (labeled **`3`** on ESP32-C6 DevKitC-1) |
+
+A short press of the GPIO3 touch button opens the info/QR page; holding it for 10 s resets Wi-Fi. Keep SPI and `BUSY` leads short.
 
 ---
 
