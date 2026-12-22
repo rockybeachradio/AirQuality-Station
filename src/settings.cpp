@@ -59,6 +59,26 @@ static void clampSettings(Settings &s) {
   s.pm25_max = clampf(s.pm25_max, 0.0f, 1000.0f, kDefaultPm25Max);
   s.pm4_max = clampf(s.pm4_max, 0.0f, 1000.0f, kDefaultPm4Max);
   s.pm10_max = clampf(s.pm10_max, 0.0f, 1000.0f, kDefaultPm10Max);
+  s.temp_info_min = clampf(s.temp_info_min, -20.0f, 60.0f, kDefaultTempInfoMin);
+  s.temp_info_max = clampf(s.temp_info_max, -20.0f, 60.0f, kDefaultTempInfoMax);
+  if (s.temp_info_min > s.temp_info_max) {
+    float tmp = s.temp_info_min;
+    s.temp_info_min = s.temp_info_max;
+    s.temp_info_max = tmp;
+  }
+  s.humidity_info_min = clampf(s.humidity_info_min, 0.0f, 100.0f, kDefaultHumidityInfoMin);
+  s.humidity_info_max = clampf(s.humidity_info_max, 0.0f, 100.0f, kDefaultHumidityInfoMax);
+  if (s.humidity_info_min > s.humidity_info_max) {
+    float tmp = s.humidity_info_min;
+    s.humidity_info_min = s.humidity_info_max;
+    s.humidity_info_max = tmp;
+  }
+  s.voc_info_max = clampf(s.voc_info_max, 1.0f, 500.0f, kDefaultVocInfoMax);
+  s.nox_info_max = clampf(s.nox_info_max, 1.0f, 500.0f, kDefaultNoxInfoMax);
+  s.pm1_info_max = clampf(s.pm1_info_max, 0.0f, 1000.0f, kDefaultPm1InfoMax);
+  s.pm25_info_max = clampf(s.pm25_info_max, 0.0f, 1000.0f, kDefaultPm25InfoMax);
+  s.pm4_info_max = clampf(s.pm4_info_max, 0.0f, 1000.0f, kDefaultPm4InfoMax);
+  s.pm10_info_max = clampf(s.pm10_info_max, 0.0f, 1000.0f, kDefaultPm10InfoMax);
   s.hysteresis_pct = clampf(s.hysteresis_pct, kMinHysteresisPct, kMaxHysteresisPct, kDefaultHysteresisPct);
 
   if (s.subnet[0] == '\0') {
@@ -84,6 +104,16 @@ static void loadDefaults(Settings &s) {
   s.pm25_max = kDefaultPm25Max;
   s.pm4_max = kDefaultPm4Max;
   s.pm10_max = kDefaultPm10Max;
+  s.temp_info_min = kDefaultTempInfoMin;
+  s.temp_info_max = kDefaultTempInfoMax;
+  s.humidity_info_min = kDefaultHumidityInfoMin;
+  s.humidity_info_max = kDefaultHumidityInfoMax;
+  s.voc_info_max = kDefaultVocInfoMax;
+  s.nox_info_max = kDefaultNoxInfoMax;
+  s.pm1_info_max = kDefaultPm1InfoMax;
+  s.pm25_info_max = kDefaultPm25InfoMax;
+  s.pm4_info_max = kDefaultPm4InfoMax;
+  s.pm10_info_max = kDefaultPm10InfoMax;
   s.hysteresis_pct = kDefaultHysteresisPct;
   s.fan_auto_clean = true;
   s.use_dhcp = true;
@@ -118,6 +148,16 @@ void settingsInit() {
   g_settings.pm25_max = g_prefs.getFloat("pm25_max", kDefaultPm25Max);
   g_settings.pm4_max = g_prefs.getFloat("pm4_max", kDefaultPm4Max);
   g_settings.pm10_max = g_prefs.getFloat("pm10_max", kDefaultPm10Max);
+  g_settings.temp_info_min = g_prefs.getFloat("t_inf_min", kDefaultTempInfoMin);
+  g_settings.temp_info_max = g_prefs.getFloat("t_inf_max", kDefaultTempInfoMax);
+  g_settings.humidity_info_min = g_prefs.getFloat("h_inf_min", kDefaultHumidityInfoMin);
+  g_settings.humidity_info_max = g_prefs.getFloat("h_inf_max", kDefaultHumidityInfoMax);
+  g_settings.voc_info_max = g_prefs.getFloat("voc_inf_max", kDefaultVocInfoMax);
+  g_settings.nox_info_max = g_prefs.getFloat("nox_inf_max", kDefaultNoxInfoMax);
+  g_settings.pm1_info_max = g_prefs.getFloat("pm1_inf_max", kDefaultPm1InfoMax);
+  g_settings.pm25_info_max = g_prefs.getFloat("pm25_inf_max", kDefaultPm25InfoMax);
+  g_settings.pm4_info_max = g_prefs.getFloat("pm4_inf_max", kDefaultPm4InfoMax);
+  g_settings.pm10_info_max = g_prefs.getFloat("pm10_inf_max", kDefaultPm10InfoMax);
   g_settings.hysteresis_pct = g_prefs.getFloat("hyst_pct", kDefaultHysteresisPct);
   g_settings.fan_auto_clean = g_prefs.getBool("fan_auto_clean", true);
 
@@ -169,6 +209,16 @@ void settingsSave(const Settings &in) {
   g_prefs.putFloat("pm25_max", s.pm25_max);
   g_prefs.putFloat("pm4_max", s.pm4_max);
   g_prefs.putFloat("pm10_max", s.pm10_max);
+  g_prefs.putFloat("t_inf_min", s.temp_info_min);
+  g_prefs.putFloat("t_inf_max", s.temp_info_max);
+  g_prefs.putFloat("h_inf_min", s.humidity_info_min);
+  g_prefs.putFloat("h_inf_max", s.humidity_info_max);
+  g_prefs.putFloat("voc_inf_max", s.voc_info_max);
+  g_prefs.putFloat("nox_inf_max", s.nox_info_max);
+  g_prefs.putFloat("pm1_inf_max", s.pm1_info_max);
+  g_prefs.putFloat("pm25_inf_max", s.pm25_info_max);
+  g_prefs.putFloat("pm4_inf_max", s.pm4_info_max);
+  g_prefs.putFloat("pm10_inf_max", s.pm10_info_max);
   g_prefs.putFloat("hyst_pct", s.hysteresis_pct);
   g_prefs.putBool("fan_auto_clean", s.fan_auto_clean);
   g_prefs.putBool("use_dhcp", s.use_dhcp);

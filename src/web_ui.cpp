@@ -126,7 +126,11 @@ static void handleStatus() {
            "\"pm1\":%s,\"pm25\":%s,\"pm4\":%s,\"pm10\":%s},"
            "\"thresholds\":{\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,"
            "\"humidity_max\":%.1f,\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,"
-           "\"pm25_max\":%.1f,\"pm4_max\":%.1f,\"pm10_max\":%.1f,\"hysteresis_pct\":%.1f},"
+           "\"pm25_max\":%.1f,\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
+           "\"temp_info_min\":%.1f,\"temp_info_max\":%.1f,\"humidity_info_min\":%.1f,"
+           "\"humidity_info_max\":%.1f,\"voc_info_max\":%.1f,\"nox_info_max\":%.1f,"
+           "\"pm1_info_max\":%.1f,\"pm25_info_max\":%.1f,\"pm4_info_max\":%.1f,"
+           "\"pm10_info_max\":%.1f,\"hysteresis_pct\":%.1f},"
            "\"ota\":{\"current_version\":\"%s\",\"latest_version\":\"%s\",\"update_available\":%s,"
            "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"download_url\":\"%s\"}}",
            kHostname, kFirmwareVersion, st.readings.valid ? "true" : "false", st.readings.pm1,
@@ -143,7 +147,10 @@ static void handleStatus() {
            alerts.pm25 ? "true" : "false", alerts.pm4 ? "true" : "false",
            alerts.pm10 ? "true" : "false", cfg.temp_min, cfg.temp_max, cfg.humidity_min,
            cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
-           cfg.pm10_max, cfg.hysteresis_pct, ota.current_version, latest,
+           cfg.pm10_max, cfg.temp_info_min, cfg.temp_info_max, cfg.humidity_info_min,
+           cfg.humidity_info_max, cfg.voc_info_max, cfg.nox_info_max, cfg.pm1_info_max,
+           cfg.pm25_info_max, cfg.pm4_info_max, cfg.pm10_info_max, cfg.hysteresis_pct,
+           ota.current_version, latest,
            ota.update_available ? "true" : "false", ota.checking ? "true" : "false",
            ota.updating ? "true" : "false", (unsigned)ota.progress, ota_err, dl);
   sendJson(200, json);
@@ -218,6 +225,16 @@ static void handleGetSettings() {
   doc["pm25_max"] = s.pm25_max;
   doc["pm4_max"] = s.pm4_max;
   doc["pm10_max"] = s.pm10_max;
+  doc["temp_info_min"] = s.temp_info_min;
+  doc["temp_info_max"] = s.temp_info_max;
+  doc["humidity_info_min"] = s.humidity_info_min;
+  doc["humidity_info_max"] = s.humidity_info_max;
+  doc["voc_info_max"] = s.voc_info_max;
+  doc["nox_info_max"] = s.nox_info_max;
+  doc["pm1_info_max"] = s.pm1_info_max;
+  doc["pm25_info_max"] = s.pm25_info_max;
+  doc["pm4_info_max"] = s.pm4_info_max;
+  doc["pm10_info_max"] = s.pm10_info_max;
   doc["hysteresis_pct"] = s.hysteresis_pct;
   doc["fan_auto_clean"] = s.fan_auto_clean;
   doc["use_dhcp"] = s.use_dhcp;
@@ -321,6 +338,36 @@ static void handlePostSettings() {
   }
   if (!doc["pm10_max"].isNull()) {
     s.pm10_max = doc["pm10_max"].as<float>();
+  }
+  if (!doc["temp_info_min"].isNull()) {
+    s.temp_info_min = doc["temp_info_min"].as<float>();
+  }
+  if (!doc["temp_info_max"].isNull()) {
+    s.temp_info_max = doc["temp_info_max"].as<float>();
+  }
+  if (!doc["humidity_info_min"].isNull()) {
+    s.humidity_info_min = doc["humidity_info_min"].as<float>();
+  }
+  if (!doc["humidity_info_max"].isNull()) {
+    s.humidity_info_max = doc["humidity_info_max"].as<float>();
+  }
+  if (!doc["voc_info_max"].isNull()) {
+    s.voc_info_max = doc["voc_info_max"].as<float>();
+  }
+  if (!doc["nox_info_max"].isNull()) {
+    s.nox_info_max = doc["nox_info_max"].as<float>();
+  }
+  if (!doc["pm1_info_max"].isNull()) {
+    s.pm1_info_max = doc["pm1_info_max"].as<float>();
+  }
+  if (!doc["pm25_info_max"].isNull()) {
+    s.pm25_info_max = doc["pm25_info_max"].as<float>();
+  }
+  if (!doc["pm4_info_max"].isNull()) {
+    s.pm4_info_max = doc["pm4_info_max"].as<float>();
+  }
+  if (!doc["pm10_info_max"].isNull()) {
+    s.pm10_info_max = doc["pm10_info_max"].as<float>();
   }
   if (!doc["hysteresis_pct"].isNull()) {
     s.hysteresis_pct = doc["hysteresis_pct"].as<float>();
@@ -540,6 +587,16 @@ static void handleConfigExport() {
   doc["pm25_max"] = s.pm25_max;
   doc["pm4_max"] = s.pm4_max;
   doc["pm10_max"] = s.pm10_max;
+  doc["temp_info_min"] = s.temp_info_min;
+  doc["temp_info_max"] = s.temp_info_max;
+  doc["humidity_info_min"] = s.humidity_info_min;
+  doc["humidity_info_max"] = s.humidity_info_max;
+  doc["voc_info_max"] = s.voc_info_max;
+  doc["nox_info_max"] = s.nox_info_max;
+  doc["pm1_info_max"] = s.pm1_info_max;
+  doc["pm25_info_max"] = s.pm25_info_max;
+  doc["pm4_info_max"] = s.pm4_info_max;
+  doc["pm10_info_max"] = s.pm10_info_max;
   doc["hysteresis_pct"] = s.hysteresis_pct;
   doc["fan_auto_clean"] = s.fan_auto_clean;
   doc["use_dhcp"] = s.use_dhcp;
@@ -614,6 +671,16 @@ static void handleConfigImport() {
   if (!doc["pm25_max"].isNull()) s.pm25_max = doc["pm25_max"].as<float>();
   if (!doc["pm4_max"].isNull()) s.pm4_max = doc["pm4_max"].as<float>();
   if (!doc["pm10_max"].isNull()) s.pm10_max = doc["pm10_max"].as<float>();
+  if (!doc["temp_info_min"].isNull()) s.temp_info_min = doc["temp_info_min"].as<float>();
+  if (!doc["temp_info_max"].isNull()) s.temp_info_max = doc["temp_info_max"].as<float>();
+  if (!doc["humidity_info_min"].isNull()) s.humidity_info_min = doc["humidity_info_min"].as<float>();
+  if (!doc["humidity_info_max"].isNull()) s.humidity_info_max = doc["humidity_info_max"].as<float>();
+  if (!doc["voc_info_max"].isNull()) s.voc_info_max = doc["voc_info_max"].as<float>();
+  if (!doc["nox_info_max"].isNull()) s.nox_info_max = doc["nox_info_max"].as<float>();
+  if (!doc["pm1_info_max"].isNull()) s.pm1_info_max = doc["pm1_info_max"].as<float>();
+  if (!doc["pm25_info_max"].isNull()) s.pm25_info_max = doc["pm25_info_max"].as<float>();
+  if (!doc["pm4_info_max"].isNull()) s.pm4_info_max = doc["pm4_info_max"].as<float>();
+  if (!doc["pm10_info_max"].isNull()) s.pm10_info_max = doc["pm10_info_max"].as<float>();
   if (!doc["hysteresis_pct"].isNull()) s.hysteresis_pct = doc["hysteresis_pct"].as<float>();
   if (!doc["fan_auto_clean"].isNull()) s.fan_auto_clean = doc["fan_auto_clean"].as<bool>();
   if (!doc["use_dhcp"].isNull()) s.use_dhcp = doc["use_dhcp"].as<bool>();

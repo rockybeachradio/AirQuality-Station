@@ -1,9 +1,9 @@
 {
-  "stable": "v2.1.2",
-  "stable_sha256": "d2fc911142a09fd2e3fb26633cb408658c55a182da767b676a997f16471a85eb",
-  "prerelease": "v2.1.2",
-  "prerelease_sha256": "d2fc911142a09fd2e3fb26633cb408658c55a182da767b676a997f16471a85eb",
+  "stable": "v2.2.0",
+  "stable_sha256": "7a17ddf0eb861e4748f0191a2be418390ec67ad026123dced057bdc9fe472223",
+  "prerelease": "v2.2.0",
+  "prerelease_sha256": "7a17ddf0eb861e4748f0191a2be418390ec67ad026123dced057bdc9fe472223",
   "url": "https://github.com/rockybeachradio/AirQuality-Station/releases/latest",
-  "prerelease_size": 1524048,
-  "stable_size": 1524048
+  "prerelease_size": 1531952,
+  "stable_size": 1531952
 }
