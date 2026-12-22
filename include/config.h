@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.2.1"
+#define FW_VERSION "2.2.2"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION
@@ -150,7 +150,7 @@ static constexpr UBaseType_t kDisplayTaskPriority = 1;
 // -----------------------------------------------------------------------------
 // Buffer sizes (fixed, no heap churn in loops)
 // -----------------------------------------------------------------------------
-static constexpr size_t kJsonStatusBytes = 4096;
+static constexpr size_t kJsonStatusBytes = 4352;
 static constexpr size_t kLineBufBytes = 192;
 static constexpr size_t kSsidMax = 32;
 static constexpr size_t kPassMax = 64;

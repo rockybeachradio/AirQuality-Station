@@ -84,6 +84,15 @@ static void clampSettings(Settings &s) {
   if (s.subnet[0] == '\0') {
     strncpy(s.subnet, "255.255.255.0", sizeof(s.subnet) - 1);
   }
+
+  if (strcmp(s.ui_lang, "de") != 0) {
+    strncpy(s.ui_lang, "en", sizeof(s.ui_lang) - 1);
+    s.ui_lang[sizeof(s.ui_lang) - 1] = '\0';
+  }
+  if (s.temp_unit[0] != 'F') {
+    s.temp_unit[0] = 'C';
+  }
+  s.temp_unit[1] = '\0';
 }
 
 static void loadDefaults(Settings &s) {
@@ -118,6 +127,8 @@ static void loadDefaults(Settings &s) {
   s.fan_auto_clean = true;
   s.use_dhcp = true;
   strncpy(s.subnet, "255.255.255.0", sizeof(s.subnet) - 1);
+  strncpy(s.ui_lang, "en", sizeof(s.ui_lang) - 1);
+  strncpy(s.temp_unit, "C", sizeof(s.temp_unit) - 1);
 }
 
 void settingsInit() {
@@ -170,6 +181,12 @@ void settingsInit() {
   g_prefs.getString("dns", g_settings.dns, sizeof(g_settings.dns));
   g_prefs.getString("web_user", g_settings.web_user, sizeof(g_settings.web_user));
   g_prefs.getString("web_pass", g_settings.web_password, sizeof(g_settings.web_password));
+  if (g_prefs.isKey("ui_lang")) {
+    g_prefs.getString("ui_lang", g_settings.ui_lang, sizeof(g_settings.ui_lang));
+  }
+  if (g_prefs.isKey("temp_unit")) {
+    g_prefs.getString("temp_unit", g_settings.temp_unit, sizeof(g_settings.temp_unit));
+  }
   clampSettings(g_settings);
 }
 
@@ -228,6 +245,8 @@ void settingsSave(const Settings &in) {
   g_prefs.putString("dns", s.dns);
   g_prefs.putString("web_user", s.web_user);
   g_prefs.putString("web_pass", s.web_password);
+  g_prefs.putString("ui_lang", s.ui_lang);
+  g_prefs.putString("temp_unit", s.temp_unit);
 }
 
 bool settingsHasWifi() {

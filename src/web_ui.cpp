@@ -111,6 +111,10 @@ static void handleStatus() {
   jsonEscape(latest, sizeof(latest), ota.latest_version);
   jsonEscape(dl, sizeof(dl), ota.download_url);
   jsonEscape(ota_err, sizeof(ota_err), ota.error);
+  char ui_lang[8];
+  char temp_unit[4];
+  jsonEscape(ui_lang, sizeof(ui_lang), cfg.ui_lang);
+  jsonEscape(temp_unit, sizeof(temp_unit), cfg.temp_unit);
   static char json[kJsonStatusBytes];
   snprintf(json, sizeof(json),
            "{\"device\":\"%s\",\"firmware\":\"%s\",\"valid\":%s,"
@@ -119,6 +123,7 @@ static void handleStatus() {
            "\"temp_offset\":%.1f,\"full_refresh_every\":%u,"
            "\"rssi\":%d,\"uptime\":%lu,\"wifi\":%s,\"mqtt\":%s,\"ap\":%s,"
            "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u,"
+           "\"ui_lang\":\"%s\",\"temp_unit\":\"%s\","
            "\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,\"humidity_max\":%.1f,"
            "\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,\"pm25_max\":%.1f,"
            "\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
@@ -139,9 +144,9 @@ static void handleStatus() {
            (unsigned)cfg.full_refresh_every, (int)st.rssi,
            (unsigned long)((millis() - st.boot_ms) / 1000), st.wifi_connected ? "true" : "false",
            st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false", ip, ssid, mac,
-           (unsigned)historyCount(), cfg.temp_min, cfg.temp_max, cfg.humidity_min, cfg.humidity_max,
-           cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max, cfg.pm10_max,
-           alerts.any ? "true" : "false", alerts.temp ? "true" : "false",
+           (unsigned)historyCount(), ui_lang, temp_unit, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
+           cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
+           cfg.pm10_max, alerts.any ? "true" : "false", alerts.temp ? "true" : "false",
            alerts.humidity ? "true" : "false", alerts.voc ? "true" : "false",
            alerts.nox ? "true" : "false", alerts.pm1 ? "true" : "false",
            alerts.pm25 ? "true" : "false", alerts.pm4 ? "true" : "false",
@@ -244,6 +249,8 @@ static void handleGetSettings() {
   doc["dns"] = s.dns;
   doc["web_user"] = s.web_user;
   doc["web_password_set"] = s.web_password[0] != '\0';
+  doc["ui_lang"] = s.ui_lang;
+  doc["temp_unit"] = s.temp_unit;
   String out;
   serializeJson(doc, out);
   g_server.send(200, "application/json", out);
@@ -267,6 +274,7 @@ static void handlePostSettings() {
   Settings s = settingsGet();
   bool wifi_changed = false;
   bool net_changed = false;
+  bool display_changed = false;
   if (!doc["wifi_ssid"].isNull()) {
     char tmp[kSsidMax + 1];
     copyJsonString(doc["wifi_ssid"], tmp, sizeof(tmp));
@@ -404,6 +412,24 @@ static void handlePostSettings() {
   if (!doc["web_password"].isNull()) {
     copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
   }
+  if (!doc["ui_lang"].isNull()) {
+    char prev[4];
+    strncpy(prev, s.ui_lang, sizeof(prev) - 1);
+    prev[sizeof(prev) - 1] = '\0';
+    copyJsonString(doc["ui_lang"], s.ui_lang, sizeof(s.ui_lang));
+    if (strncmp(prev, s.ui_lang, sizeof(prev)) != 0) {
+      display_changed = true;
+    }
+  }
+  if (!doc["temp_unit"].isNull()) {
+    char prev[2];
+    strncpy(prev, s.temp_unit, sizeof(prev) - 1);
+    prev[sizeof(prev) - 1] = '\0';
+    copyJsonString(doc["temp_unit"], s.temp_unit, sizeof(s.temp_unit));
+    if (strncmp(prev, s.temp_unit, sizeof(prev)) != 0) {
+      display_changed = true;
+    }
+  }
 
   settingsSave(s);
   mqttReload();
@@ -411,6 +437,9 @@ static void handlePostSettings() {
   sen55ApplyFanAutoClean(s.fan_auto_clean);
   if (wifi_changed || (net_changed && settingsHasWifi())) {
     wifiApplyNewCredentials();
+  }
+  if (display_changed) {
+    epaperRequest(DisplayPage::Dashboard, true);
   }
   sendJson(200, "{\"ok\":true}");
 }
@@ -605,6 +634,8 @@ static void handleConfigExport() {
   doc["subnet"] = s.subnet;
   doc["dns"] = s.dns;
   doc["web_user"] = s.web_user;
+  doc["ui_lang"] = s.ui_lang;
+  doc["temp_unit"] = s.temp_unit;
   String out;
   serializeJsonPretty(doc, out);
   g_server.sendHeader("Content-Disposition", "attachment; filename=\"airquality-config.json\"");
@@ -692,6 +723,12 @@ static void handleConfigImport() {
   if (!doc["web_password"].isNull()) {
     copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
   }
+  if (!doc["ui_lang"].isNull()) {
+    copyJsonString(doc["ui_lang"], s.ui_lang, sizeof(s.ui_lang));
+  }
+  if (!doc["temp_unit"].isNull()) {
+    copyJsonString(doc["temp_unit"], s.temp_unit, sizeof(s.temp_unit));
+  }
   settingsSave(s);
   mqttReload();
   webhookReload();
@@ -699,6 +736,7 @@ static void handleConfigImport() {
   if (settingsHasWifi()) {
     wifiApplyNewCredentials();
   }
+  epaperRequest(DisplayPage::Dashboard, true);
   sendJson(200, "{\"ok\":true}");
 }
 

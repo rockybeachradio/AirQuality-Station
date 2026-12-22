@@ -22,16 +22,16 @@ h1{margin:0;font-size:1.15rem} .pills{display:flex;gap:8px;align-items:center;fl
 nav{display:flex;gap:8px;margin-top:10px}
 nav button{flex:1;border:0;border-radius:10px;padding:10px;background:#1d2b44;color:var(--txt);font-weight:700;cursor:pointer}
 nav button.act{background:var(--acc)}
-main{padding:16px;max-width:1100px;margin:auto}
+main{padding:16px;max-width:1440px;margin:auto}
 .tab{display:none}.tab.act{display:block}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid,.thgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative;overflow:visible}
 .card h2{margin:0 0 10px;font-size:1rem}
 .lbl{color:var(--mut);font-size:.8rem}.val{font-size:1.7rem;font-weight:800;margin:4px 0}
 .meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:.75rem;margin-top:6px}
 .badge{font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
 .ok{background:#14532d;color:#bbf7d0}.info{background:#78350f;color:#fde68a}.alert{background:#7f1d1d;color:#fecaca}
-svg{width:100%;height:64px;display:block;margin-top:8px;background:#0e1728;border-radius:8px}
+svg.chart{width:100%;height:200px;display:block;margin-top:8px;background:#0e1728;border-radius:8px;touch-action:none}
 label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
 input,select,button{font-size:16px;touch-action:manipulation}
 input,select,button.btn{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--txt)}
@@ -50,7 +50,6 @@ small{color:var(--mut)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
 .legend i{display:inline-block;width:18px;border-top:2px dashed;margin-right:6px;vertical-align:middle}
 .legend .info-line{border-color:#f59e0b}.legend .warn-line{border-color:#ef4444}
-.thgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .thcard{min-width:0}
 .thhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
 .thhead h2{margin:0;font-size:1rem}
@@ -64,26 +63,30 @@ small{color:var(--mut)}
 .thlvl.th-info{background:rgba(251,191,36,.16);color:#fbbf24;border:1px solid rgba(251,191,36,.38)}
 .thlvl.th-warn{background:rgba(248,113,113,.16);color:#f87171;border:1px solid rgba(248,113,113,.38)}
 .thmx input{width:100%;min-width:0;padding:8px 6px;text-align:center;font-size:16px}
-.thbar{margin-top:12px}
-.thact{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-.thact .hyst{flex:1 1 160px;min-width:140px}
-.thact .hyst label{margin-top:0}
-.hystlbl{display:flex;align-items:center;gap:6px;margin:.45rem 0 .15rem}
-.hystlbl label{margin:0}
+.mhead{display:flex;align-items:center;gap:8px;position:relative}
 .infobtn{width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:#1d2b44;color:#93c5fd;font-size:16px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
 .infobtn[aria-expanded="true"]{background:#1e3a5f;border-color:#3b82f6;color:#dbeafe}
-.hystinfo{display:none;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#0e1728;border:1px solid var(--line);color:var(--mut);font-size:.8rem;line-height:1.45}
-.hystinfo.show{display:block}
-.thact button.btn{width:auto;flex:1 1 180px;margin-top:0}
-.thact #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
+.mpop,.hystinfo{display:none;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.mpop{position:absolute;left:0;top:32px;z-index:9;width:min(300px,calc(100% - 4px))}
+.mpop.show,.hystinfo.show{display:block}
+.hystinfo{margin:0 0 10px}
+.chartwrap{position:relative}
+.charttip{display:none;position:absolute;z-index:6;min-width:148px;max-width:220px;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #334155;color:#e8eef8;font-size:.75rem;line-height:1.4;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.charttip.show{display:block}
+.charttip b{display:block;font-size:.82rem}
+.thactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.thactions button.btn{width:100%;max-width:calc((100% - 18px)/2);margin-top:0}
+.thactions #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
+@media(max-width:900px){
+  .grid,.thgrid{grid-template-columns:1fr}
+  .thactions button.btn{max-width:100%}
+}
 @media(max-width:640px){
   .row{grid-template-columns:1fr}
   .top{flex-direction:column;align-items:stretch}
   .pills{width:100%}
   #wifiPill{flex:1 1 100%;text-align:center;font-size:.92rem}
   nav button{padding:10px 6px;font-size:.9rem}
-  .thact{flex-direction:column;align-items:stretch}
-  .thact .hyst,.thact button.btn{width:100%;flex:1 1 auto}
 }
 </style>
 </head>
@@ -95,164 +98,164 @@ small{color:var(--mut)}
       <span class="pill" id="wifiPill">Wi-Fi</span>
       <span class="pill" id="mqttPill">MQTT</span>
       <span class="pill" id="ipPill">--</span>
-      <button class="btn" style="width:auto;margin:0;padding:8px 12px" onclick="refreshEpd()">Refresh E-Paper</button>
+      <button class="btn" style="width:auto;margin:0;padding:8px 12px" onclick="refreshEpd()" data-i18n="refreshEpd">Refresh E-Paper</button>
     </div>
   </div>
   <nav>
-    <button id="tabAq" class="act" onclick="showTab('aq')">AirQuality</button>
-    <button id="tabTh" onclick="showTab('th')">Thresholds</button>
-    <button id="tabSet" onclick="showTab('set')">Settings</button>
+    <button id="tabAq" class="act" onclick="showTab('aq')" data-i18n="tabAq">AirQuality</button>
+    <button id="tabTh" onclick="showTab('th')" data-i18n="tabTh">Thresholds</button>
+    <button id="tabSet" onclick="showTab('set')" data-i18n="tabSet">Settings</button>
   </nav>
 </header>
 <main>
   <section id="aq" class="tab act">
     <div class="grid" id="cards"></div>
-    <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()">Export 24h CSV</button></p>
+    <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()" data-i18n="exportCsv">Export 24h CSV</button></p>
   </section>
   <section id="th" class="tab">
-    <p class="legend"><span><i class="info-line"></i>Info</span><span><i class="warn-line"></i>Warn (e-paper alerts)</span></p>
+    <p class="legend"><span><i class="info-line"></i><span data-i18n="info">Info</span></span><span><i class="warn-line"></i><span data-i18n="warnEpd">Warn (e-paper alerts)</span></span></p>
     <form id="thForm" onsubmit="saveThresholds(event)">
       <div class="thgrid" id="thCards"></div>
-      <div class="card thbar">
-        <div class="thact">
-          <div class="hyst">
-            <div class="hystlbl">
-              <label for="hysteresis_pct">Hysteresis (%)</label>
-              <button type="button" class="infobtn" id="hystInfoBtn" aria-label="What is Hysteresis?" aria-expanded="false" aria-controls="hystInfo" onclick="toggleHystInfo()">i</button>
-            </div>
-            <div class="hystinfo" id="hystInfo" role="note">Prevents alerts from flickering on and off when a reading hovers right at a threshold. Once an alert triggers, the value must move back inside the safe range by this percentage (e.g. 2%) before the alert clears.</div>
-            <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
-          </div>
-          <button class="btn" type="submit">Save Thresholds</button>
-          <button class="btn sec" type="button" onclick="resetThresholdDefaults()">Reset to Recommended Defaults</button>
-          <small id="thMsg"></small>
-        </div>
+      <div class="thactions">
+        <button class="btn" type="submit" data-i18n="saveTh">Save Thresholds</button>
+        <button class="btn sec" type="button" onclick="resetThresholdDefaults()" data-i18n="resetTh">Reset to Recommended Defaults</button>
+        <small id="thMsg"></small>
       </div>
     </form>
   </section>
   <section id="set" class="tab">
     <div class="grid">
+      <form class="card" id="langForm" onsubmit="saveLangUnits(event)">
+        <h2 data-i18n="langCard">Language &amp; Units</h2>
+        <label data-i18n="language">Language</label>
+        <select id="ui_lang"><option value="en">English</option><option value="de">Deutsch</option></select>
+        <label data-i18n="tempUnit">Temperature Unit</label>
+        <select id="temp_unit"><option value="C">°C (Celsius)</option><option value="F">°F (Fahrenheit)</option></select>
+        <button class="btn" type="submit" data-i18n="saveLang">Save language &amp; units</button>
+        <small id="langMsg"></small>
+      </form>
+
       <form class="card" id="wifiForm" onsubmit="saveWifi(event)">
-        <h2>Wi-Fi Settings</h2>
-        <label>Network</label>
+        <h2 data-i18n="wifiCard">Wi-Fi Settings</h2>
+        <label data-i18n="network">Network</label>
         <select id="ssidSel" onchange="onSsidSel()"></select>
-        <button class="btn sec" type="button" onclick="scanWifi(true)">Rescan</button>
+        <button class="btn sec" type="button" onclick="scanWifi(true)" data-i18n="rescan">Rescan</button>
         <div id="manualWrap" style="display:none">
-          <label>Manual SSID</label>
+          <label data-i18n="manualSsid">Manual SSID</label>
         </div>
-        <label>SSID / Username</label>
+        <label data-i18n="ssidUser">SSID / Username</label>
         <input type="text" name="username" id="wifi_ssid" autocomplete="username" autocapitalize="off" spellcheck="false">
-        <label>Password</label>
-        <input type="password" name="password" id="wifi_password" autocomplete="current-password" placeholder="unchanged if empty">
+        <label data-i18n="password">Password</label>
+        <input type="password" name="password" id="wifi_password" autocomplete="current-password" data-i18n-placeholder="unchangedEmpty" placeholder="unchanged if empty">
         <div class="banner wait" id="wifiBanner"></div>
-        <button class="btn" type="submit">Save Wi-Fi</button>
+        <button class="btn" type="submit" data-i18n="saveWifi">Save Wi-Fi</button>
       </form>
 
       <form class="card" onsubmit="saveNet(event)">
-        <h2>IP / Network Settings</h2>
+        <h2 data-i18n="netCard">IP / Network Settings</h2>
         <div class="meta"><span>IP</span><b id="netIp">--</b></div>
         <div class="meta"><span>MAC</span><b id="netMac">--</b></div>
         <div class="meta"><span>RSSI</span><b id="netRssi">--</b></div>
         <div class="meta"><span>mDNS</span><b>airquality-station.local</b></div>
-        <label>Addressing</label>
-        <select id="use_dhcp" onchange="toggleStatic()"><option value="1">DHCP</option><option value="0">Static IP</option></select>
+        <label data-i18n="addressing">Addressing</label>
+        <select id="use_dhcp" onchange="toggleStatic()"><option value="1">DHCP</option><option value="0" data-i18n="staticIp">Static IP</option></select>
         <div id="staticBox">
           <div class="row">
             <div><label>IP</label><input id="static_ip" placeholder="192.168.1.50"></div>
-            <div><label>Gateway</label><input id="gateway" placeholder="192.168.1.1"></div>
+            <div><label data-i18n="gateway">Gateway</label><input id="gateway" placeholder="192.168.1.1"></div>
           </div>
           <div class="row">
-            <div><label>Subnet</label><input id="subnet" placeholder="255.255.255.0"></div>
+            <div><label data-i18n="subnet">Subnet</label><input id="subnet" placeholder="255.255.255.0"></div>
             <div><label>DNS</label><input id="dns" placeholder="192.168.1.1"></div>
           </div>
         </div>
-        <button class="btn" type="submit">Save network</button>
+        <button class="btn" type="submit" data-i18n="saveNet">Save network</button>
         <small id="netMsg"></small>
       </form>
 
       <form class="card" onsubmit="saveAuth(event)">
-        <h2>WebUI Security</h2>
-        <label>Username</label>
+        <h2 data-i18n="authCard">WebUI Security</h2>
+        <label data-i18n="username">Username</label>
         <input id="web_user" autocomplete="username">
-        <label>Password</label>
-        <input id="web_password" type="password" autocomplete="new-password" placeholder="empty keeps current; blank+save with clear">
-        <label><input type="checkbox" id="web_clear" style="width:auto"> Disable password protection</label>
-        <button class="btn" type="submit">Save security</button>
+        <label data-i18n="password">Password</label>
+        <input id="web_password" type="password" autocomplete="new-password" data-i18n-placeholder="authPh" placeholder="empty keeps current; blank+save with clear">
+        <label><input type="checkbox" id="web_clear" style="width:auto"> <span data-i18n="disableAuth">Disable password protection</span></label>
+        <button class="btn" type="submit" data-i18n="saveAuth">Save security</button>
         <small id="authMsg"></small>
       </form>
 
       <form class="card" onsubmit="saveMqtt(event)">
-        <h2>MQTT Settings (Home Assistant)</h2>
-        <label>Enable</label>
-        <select id="mqtt_enabled"><option value="0">Off</option><option value="1">On</option></select>
-        <label>Broker</label><input id="mqtt_host">
+        <h2 data-i18n="mqttCard">MQTT Settings (Home Assistant)</h2>
+        <label data-i18n="enable">Enable</label>
+        <select id="mqtt_enabled"><option value="0" data-i18n="off">Off</option><option value="1" data-i18n="on">On</option></select>
+        <label data-i18n="broker">Broker</label><input id="mqtt_host">
         <div class="row">
-          <div><label>Port</label><input id="mqtt_port" type="number"></div>
-          <div><label>Username</label><input id="mqtt_user"></div>
+          <div><label data-i18n="port">Port</label><input id="mqtt_port" type="number"></div>
+          <div><label data-i18n="username">Username</label><input id="mqtt_user"></div>
         </div>
-        <label>Password</label><input id="mqtt_password" type="password" placeholder="unchanged if empty">
-        <button class="btn" type="submit">Save MQTT</button>
+        <label data-i18n="password">Password</label><input id="mqtt_password" type="password" data-i18n-placeholder="unchangedEmpty" placeholder="unchanged if empty">
+        <button class="btn" type="submit" data-i18n="saveMqtt">Save MQTT</button>
         <small id="mqttMsg"></small>
       </form>
 
       <form class="card" onsubmit="saveWebhook(event)">
-        <h2>Webhook Settings (Homey Pro)</h2>
-        <label>Enable</label>
-        <select id="webhook_enabled"><option value="0">Off</option><option value="1">On</option></select>
+        <h2 data-i18n="whCard">Webhook Settings (Homey Pro)</h2>
+        <label data-i18n="enable">Enable</label>
+        <select id="webhook_enabled"><option value="0" data-i18n="off">Off</option><option value="1" data-i18n="on">On</option></select>
         <label>URL</label><input id="webhook_url">
-        <label>Interval (seconds)</label><input id="webhook_interval" type="number" min="10" max="3600">
-        <button class="btn" type="submit">Save webhook</button>
+        <label data-i18n="intervalS">Interval (seconds)</label><input id="webhook_interval" type="number" min="10" max="3600">
+        <button class="btn" type="submit" data-i18n="saveWh">Save webhook</button>
         <small id="whMsg"></small>
       </form>
 
       <form class="card" onsubmit="saveDisplay(event)">
-        <h2>Display &amp; Calibration</h2>
-        <label>Temperature software offset (°C)</label>
+        <h2 data-i18n="dispCard">Display &amp; Calibration</h2>
+        <label data-i18n="tempOffset">Temp software offset (°C)</label>
         <input id="temp_offset" type="number" step="0.1" min="-10" max="10">
-        <label>Full-refresh interval (updates)</label>
+        <label data-i18n="fullRefresh">Full-refresh interval (updates)</label>
         <input id="full_refresh_every" type="number" min="1" max="120">
-        <label>Automatic SEN55 fan cleaning</label>
-        <select id="fan_auto_clean"><option value="1">On (every 7 days)</option><option value="0">Off</option></select>
-        <button class="btn" type="submit">Save display</button>
-        <button class="btn sec" type="button" onclick="cleanFan()">Clean SEN55 Fan Now</button>
+        <label data-i18n="fanAuto">Automatic SEN55 fan cleaning</label>
+        <select id="fan_auto_clean"><option value="1" data-i18n="fanOn">On (every 7 days)</option><option value="0" data-i18n="off">Off</option></select>
+        <button class="btn" type="submit" data-i18n="saveDisp">Save display</button>
+        <button class="btn sec" type="button" onclick="cleanFan()" data-i18n="cleanFan">Clean SEN55 Fan Now</button>
         <small id="dispMsg"></small>
       </form>
 
       <div class="card">
-        <h2>Configuration Backup</h2>
-        <button class="btn" type="button" onclick="exportConfig()">Export Config (JSON)</button>
-        <label>Import Config (JSON)</label>
+        <h2 data-i18n="cfgCard">Configuration Backup</h2>
+        <button class="btn" type="button" onclick="exportConfig()" data-i18n="exportCfg">Export Config (JSON)</button>
+        <label data-i18n="importCfg">Import Config (JSON)</label>
         <input type="file" id="cfgFile" accept=".json,application/json">
-        <button class="btn sec" type="button" onclick="importConfig()">Import Config (JSON)</button>
+        <button class="btn sec" type="button" onclick="importConfig()" data-i18n="importCfg">Import Config (JSON)</button>
         <small id="cfgMsg"></small>
       </div>
 
       <div class="card">
-        <h2>Firmware Update (OTA)</h2>
+        <h2 data-i18n="otaCard">Firmware Update (OTA)</h2>
         <div class="fwver" id="otaVer">Current Version: --</div>
-        <button class="btn" type="button" onclick="checkGithubOta()">Check for Update on GitHub</button>
-        <small id="ghOtaMsg">GitHub release status will appear here.</small>
+        <button class="btn" type="button" onclick="checkGithubOta()" data-i18n="checkOta">Check for Update on GitHub</button>
+        <small id="ghOtaMsg" data-i18n="otaHint">GitHub release status will appear here.</small>
         <div id="ghUpdateBox" style="display:none;margin-top:10px">
           <div class="fwver" id="otaLatest">Update available: --</div>
-          <button class="btn" type="button" onclick="installGithubOta()">Update Now</button>
+          <button class="btn" type="button" onclick="installGithubOta()" data-i18n="updateNow">Update Now</button>
         </div>
         <div class="bar"><i id="ghOtaBar"></i></div>
-        <p class="lbl" style="margin-top:14px">Manual firmware.ota.bin upload</p>
-        <div class="drop" id="drop" onclick="fw.click()">Drop firmware.ota.bin here or click to choose</div>
+        <p class="lbl" style="margin-top:14px" data-i18n="manualOta">Manual firmware.ota.bin upload</p>
+        <div class="drop" id="drop" onclick="fw.click()" data-i18n="dropFw">Drop firmware.ota.bin here or click to choose</div>
         <input type="file" id="fw" accept=".bin" hidden>
         <div class="bar"><i id="otaBar"></i></div>
-        <small id="otaMsg">Select a firmware.ota.bin image to upload.</small>
-        <button class="btn" type="button" onclick="uploadFw()">Upload firmware</button>
+        <small id="otaMsg" data-i18n="selectFw">Select a firmware.ota.bin image to upload.</small>
+        <button class="btn" type="button" onclick="uploadFw()" data-i18n="uploadFw">Upload firmware</button>
       </div>
     </div>
   </section>
 </main>
 <script>
 const METRICS=[
-  {k:"temperature",l:"Temperature",t:"Temperature",u:"°C",d:1,scale:"",opt:"19 – 23 °C",lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
+  {k:"temperature",l:"Temp",t:"Temp",u:"°C",d:1,scale:"",optC:[19,23],lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
   {k:"humidity",l:"Humidity",t:"Humidity",u:"%",d:0,scale:"",opt:"40 – 60 %",lo:"humidity_min",hi:"humidity_max",ilo:"humidity_info_min",ihi:"humidity_info_max"},
-  {k:"voc",l:"VOC Index",t:"VOC",u:"Index",d:0,scale:"1–500",opt:"1 – 150",hi:"voc_max",ihi:"voc_info_max"},
-  {k:"nox",l:"NOx Index",t:"NOx",u:"Index",d:0,scale:"1–500",opt:"1 – 20",hi:"nox_max",ihi:"nox_info_max"},
+  {k:"voc",l:"VOC Index",t:"VOC Index",u:"Index",d:0,scale:"1–500",opt:"1 – 150",hi:"voc_max",ihi:"voc_info_max"},
+  {k:"nox",l:"NOx Index",t:"NOx Index",u:"Index",d:0,scale:"1–500",opt:"1 – 20",hi:"nox_max",ihi:"nox_info_max"},
   {k:"pm1",l:"PM1.0",t:"PM1.0",u:"µg/m³",d:1,scale:"",opt:"< 10 µg/m³",hi:"pm1_max",ihi:"pm1_info_max"},
   {k:"pm25",l:"PM2.5",t:"PM2.5",u:"µg/m³",d:1,scale:"",opt:"< 15 µg/m³",hi:"pm25_max",ihi:"pm25_info_max"},
   {k:"pm4",l:"PM4.0",t:"PM4.0",u:"µg/m³",d:1,scale:"",opt:"< 25 µg/m³",hi:"pm4_max",ihi:"pm4_info_max"},
@@ -266,13 +269,119 @@ const TH_DEFAULTS={
   hysteresis_pct:2.0
 };
 const TH_IDS=["temp_info_min","temp_info_max","humidity_info_min","humidity_info_max","voc_info_max","nox_info_max","pm1_info_max","pm25_info_max","pm4_info_max","pm10_info_max","temp_min","temp_max","humidity_min","humidity_max","voc_max","nox_max","pm1_max","pm25_max","pm4_max","pm10_max","hysteresis_pct"];
-let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false;
+const TEMP_TH=["temp_info_min","temp_info_max","temp_min","temp_max"];
+const I18N={
+en:{
+  tabAq:"AirQuality",tabTh:"Thresholds",tabSet:"Settings",refreshEpd:"Refresh E-Paper",exportCsv:"Export 24h CSV",
+  info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (e-paper alerts)",saveTh:"Save Thresholds",resetTh:"Reset to Recommended Defaults",
+  langCard:"Language & Units",language:"Language",tempUnit:"Temperature Unit",saveLang:"Save language & units",
+  wifiCard:"Wi-Fi Settings",network:"Network",rescan:"Rescan",manualSsid:"Manual SSID",ssidUser:"SSID / Username",
+  password:"Password",unchangedEmpty:"unchanged if empty",saveWifi:"Save Wi-Fi",netCard:"IP / Network Settings",
+  addressing:"Addressing",staticIp:"Static IP",gateway:"Gateway",subnet:"Subnet",saveNet:"Save network",
+  authCard:"WebUI Security",username:"Username",authPh:"empty keeps current; blank+save with clear",
+  disableAuth:"Disable password protection",saveAuth:"Save security",mqttCard:"MQTT Settings (Home Assistant)",
+  enable:"Enable",off:"Off",on:"On",broker:"Broker",port:"Port",saveMqtt:"Save MQTT",
+  whCard:"Webhook Settings (Homey Pro)",intervalS:"Interval (seconds)",saveWh:"Save webhook",
+  dispCard:"Display & Calibration",tempOffset:"Temp software offset (°C)",fullRefresh:"Full-refresh interval (updates)",
+  fanAuto:"Automatic SEN55 fan cleaning",fanOn:"On (every 7 days)",saveDisp:"Save display",cleanFan:"Clean SEN55 Fan Now",
+  cfgCard:"Configuration Backup",exportCfg:"Export Config (JSON)",importCfg:"Import Config (JSON)",
+  otaCard:"Firmware Update (OTA)",checkOta:"Check for Update on GitHub",otaHint:"GitHub release status will appear here.",
+  updateNow:"Update Now",manualOta:"Manual firmware.ota.bin upload",dropFw:"Drop firmware.ota.bin here or click to choose",
+  selectFw:"Select a firmware.ota.bin image to upload.",uploadFw:"Upload firmware",
+  hysteresis:"Hysteresis (%)",hystAria:"What is Hysteresis?",
+  hystInfo:"Prevents alerts from flickering on and off when a reading hovers right at a threshold. Once an alert triggers, the value must move back inside the safe range by this percentage (e.g. 2%) before the alert clears.",
+  min:"Min",max:"Max",optimal:"Optimal",scale:"Scale",now:"Now",saved:"Saved",saveFailed:"Save failed",
+  defaultsLoaded:"Recommended defaults loaded. Click Save Thresholds to apply.",
+  wifiOff:"Wi-Fi: Offline",wifiOn:"Wi-Fi connected",apMode:"AP: AirQuality-Station",mqttOn:"MQTT on",mqttOff:"MQTT off",
+  currentVer:"Current Version",checking:"Checking...",checkFailed:"Check failed",updateAvail:"Update available",
+  upToDate:"Up to date",otaStart:"Starting GitHub update…",otaFail:"Update could not start",
+  otaRun:"Downloading and flashing — device will reboot when finished.",
+  otaProg:"Downloading and flashing ",otaProg2:"% — device will reboot when finished.",
+  fanOk:"SEN55 fan cleaning started",fanFail:"Fan clean failed",needJson:"Choose a JSON backup first.",
+  imported:"Config imported",importFail:"Import failed",scanning:"Scanning…",manualSsidOpt:"Manual SSID...",
+  connecting:"Connecting to Wi-Fi…",connected:"Connected. LAN IP ",openUi:"Open ",
+  wifiFail:"Wi-Fi failed: ",retryAp:". AP stays on so you can retry.",wifiTimeout:"Wi-Fi test timed out. AP stays on so you can retry.",
+  savingWifi:"Saving and testing Wi-Fi…",needFw:"Choose firmware.ota.bin first.",uploading:"Uploading ",
+  uploadFail:"Upload failed",spanMin:"last {n} min",spanH:"last {n} h",agoMin:"{n} min ago",
+  infoTemp:"Indoor Temp from the SEN55. Comfort is typically around 20–22 °C. Internal readings stay in °C.",
+  infoHum:"Humidity (RH) from the SEN55. Indoor comfort is typically 40–60 % relative humidity.",
+  infoVoc:"VOC Index is a Sensirion relative index from 1–500. 100 is the recent average; higher values mean more volatile organic compounds.",
+  infoNox:"NOx Index is a Sensirion relative index from 1–500 for nitrogen-oxide events such as combustion. 1 is typical clean indoor air.",
+  infoPm1:"PM1.0 counts particles smaller than 1.0 µm. These ultrafine particles can reach deep into the lungs.",
+  infoPm25:"PM2.5 counts particles smaller than 2.5 µm. Fine particles are linked to respiratory and cardiovascular health.",
+  infoPm4:"PM4.0 counts particles smaller than 4.0 µm. These respirable particles can enter the airways.",
+  infoPm10:"PM10 counts particles smaller than 10 µm, including dust and pollen that can irritate the nose and throat.",
+  metricInfo:"About this metric"
+},
+de:{
+  tabAq:"AirQuality",tabTh:"Schwellenwerte",tabSet:"Einstellungen",refreshEpd:"E-Paper aktualisieren",exportCsv:"24h CSV exportieren",
+  info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (E-Paper-Alarme)",saveTh:"Schwellenwerte speichern",resetTh:"Empfohlene Standardwerte",
+  langCard:"Sprache & Einheiten",language:"Sprache",tempUnit:"Temperatureinheit",saveLang:"Sprache & Einheiten speichern",
+  wifiCard:"WLAN-Einstellungen",network:"Netzwerk",rescan:"Neu suchen",manualSsid:"SSID manuell",ssidUser:"SSID / Benutzername",
+  password:"Passwort",unchangedEmpty:"leer lassen, um beizubehalten",saveWifi:"WLAN speichern",netCard:"IP- / Netzwerkeinstellungen",
+  addressing:"Adressierung",staticIp:"Statische IP",gateway:"Gateway",subnet:"Subnetz",saveNet:"Netzwerk speichern",
+  authCard:"WebUI-Sicherheit",username:"Benutzername",authPh:"leer behält das aktuelle Passwort",
+  disableAuth:"Passwortschutz deaktivieren",saveAuth:"Sicherheit speichern",mqttCard:"MQTT-Einstellungen (Home Assistant)",
+  enable:"Aktivieren",off:"Aus",on:"Ein",broker:"Broker",port:"Port",saveMqtt:"MQTT speichern",
+  whCard:"Webhook-Einstellungen (Homey Pro)",intervalS:"Intervall (Sekunden)",saveWh:"Webhook speichern",
+  dispCard:"Display & Kalibrierung",tempOffset:"Temp-Softwareoffset (°C)",fullRefresh:"Vollaktualisierung (Updates)",
+  fanAuto:"Automatische SEN55-Lüfterreinigung",fanOn:"Ein (alle 7 Tage)",saveDisp:"Display speichern",cleanFan:"SEN55-Lüfter jetzt reinigen",
+  cfgCard:"Konfigurationssicherung",exportCfg:"Konfiguration exportieren (JSON)",importCfg:"Konfiguration importieren (JSON)",
+  otaCard:"Firmware-Update (OTA)",checkOta:"Auf GitHub nach Update suchen",otaHint:"Der GitHub-Release-Status erscheint hier.",
+  updateNow:"Jetzt aktualisieren",manualOta:"Manueller Upload von firmware.ota.bin",dropFw:"firmware.ota.bin hier ablegen oder klicken",
+  selectFw:"Bitte eine firmware.ota.bin-Datei wählen.",uploadFw:"Firmware hochladen",
+  hysteresis:"Hysteresis (%)",hystAria:"Was ist Hysteresis?",
+  hystInfo:"Verhindert, dass Alarme flackern, wenn ein Messwert genau an einer Schwelle liegt. Nach einem Alarm muss der Wert um diesen Prozentsatz (z. B. 2 %) wieder in den sicheren Bereich zurückkehren, bevor der Alarm endet.",
+  min:"Min",max:"Max",optimal:"Optimal",scale:"Skala",now:"Jetzt",saved:"Gespeichert",saveFailed:"Speichern fehlgeschlagen",
+  defaultsLoaded:"Empfohlene Standardwerte geladen. Zum Übernehmen Schwellenwerte speichern.",
+  wifiOff:"WLAN: Offline",wifiOn:"WLAN verbunden",apMode:"AP: AirQuality-Station",mqttOn:"MQTT ein",mqttOff:"MQTT aus",
+  currentVer:"Aktuelle Version",checking:"Prüfe...",checkFailed:"Prüfung fehlgeschlagen",updateAvail:"Update verfügbar",
+  upToDate:"Aktuell",otaStart:"GitHub-Update wird gestartet…",otaFail:"Update konnte nicht starten",
+  otaRun:"Download und Flash — das Gerät startet danach neu.",
+  otaProg:"Download und Flash ",otaProg2:"% — das Gerät startet danach neu.",
+  fanOk:"SEN55-Lüfterreinigung gestartet",fanFail:"Lüfterreinigung fehlgeschlagen",needJson:"Bitte zuerst eine JSON-Sicherung wählen.",
+  imported:"Konfiguration importiert",importFail:"Import fehlgeschlagen",scanning:"Suche…",manualSsidOpt:"SSID manuell...",
+  connecting:"Verbinde mit WLAN…",connected:"Verbunden. LAN-IP ",openUi:"Öffnen ",
+  wifiFail:"WLAN fehlgeschlagen: ",retryAp:". Der AP bleibt aktiv, damit Sie es erneut versuchen können.",
+  wifiTimeout:"WLAN-Test abgelaufen. Der AP bleibt aktiv, damit Sie es erneut versuchen können.",
+  savingWifi:"WLAN wird gespeichert und geprüft…",needFw:"Bitte zuerst firmware.ota.bin wählen.",uploading:"Hochladen ",
+  uploadFail:"Upload fehlgeschlagen",spanMin:"letzte {n} Min.",spanH:"letzte {n} h",agoMin:"vor {n} Min.",
+  infoTemp:"Innenraum-Temp vom SEN55. Komfort liegt typischerweise bei 20–22 °C. Interne Werte bleiben in °C.",
+  infoHum:"Humidity (RH) vom SEN55. Innenraumkomfort liegt typischerweise bei 40–60 % relativer Feuchte.",
+  infoVoc:"VOC Index ist ein relativer Sensirion-Index von 1–500. 100 entspricht dem jüngsten Mittelwert; höhere Werte bedeuten mehr flüchtige organische Verbindungen.",
+  infoNox:"NOx Index ist ein relativer Sensirion-Index von 1–500 für Stickoxid-Ereignisse wie Verbrennung. 1 entspricht typischer sauberer Innenraumluft.",
+  infoPm1:"PM1.0 erfasst Partikel kleiner als 1,0 µm. Diese ultrafeinen Partikel können tief in die Lunge gelangen.",
+  infoPm25:"PM2.5 erfasst Partikel kleiner als 2,5 µm. Feinstaub ist mit Atemwegs- und Herz-Kreislauf-Belastung verbunden.",
+  infoPm4:"PM4.0 erfasst Partikel kleiner als 4,0 µm. Diese lungengängigen Partikel können in die Atemwege gelangen.",
+  infoPm10:"PM10 erfasst Partikel kleiner als 10 µm, darunter Staub und Pollen, die Nase und Rachen reizen können.",
+  metricInfo:"Info zu diesem Messwert"
+}};
+let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false, charts={};
 const $=id=>document.getElementById(id);
+function lang(){const v=settings.ui_lang||status.ui_lang||"en"; return v==="de"?"de":"en"}
+function t(k){const d=I18N[lang()]||I18N.en; return d[k]||I18N.en[k]||k}
+function isF(){return (settings.temp_unit||status.temp_unit||"C")==="F"}
+function cToF(c){return Math.round((Number(c)*9/5+32)*10)/10}
+function fToC(f){return Math.round(((Number(f)-32)*5/9)*10)/10}
+function dispVal(m,v){if(v===null||v===undefined||Number.isNaN(Number(v))) return v; return (m.k==="temperature"&&isF())?cToF(v):Number(v)}
+function unitOf(m){return m.k==="temperature"?(isF()?"°F":"°C"):m.u}
+function optOf(m){
+  if(m.k==="temperature"){
+    const a=isF()?cToF(m.optC[0]):m.optC[0], b=isF()?cToF(m.optC[1]):m.optC[1];
+    return a+" – "+b+" "+unitOf(m);
+  }
+  return m.opt;
+}
 function fmt(v,d){return (v===null||v===undefined||Number.isNaN(v))?"--":Number(v).toFixed(d)}
 function setTxt(id,val){const el=$(id); if(!el) return; val=String(val); if(el.textContent!==val) el.textContent=val;}
 function setDisp(el,val){if(el && el.style.display!==val) el.style.display=val;}
 function pauseBackgroundPoll(){return $("th").classList.contains("act")||$("set").classList.contains("act")}
 function thSrc(){return Object.assign({}, settings, status.thresholds||{})}
+function applyI18n(){
+  document.documentElement.lang=lang();
+  document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.getAttribute("data-i18n"));});
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.setAttribute("placeholder", t(el.getAttribute("data-i18n-placeholder")));});
+}
 function showTab(id){
   $("aq").classList.toggle("act",id==="aq");
   $("th").classList.toggle("act",id==="th");
@@ -280,8 +389,9 @@ function showTab(id){
   $("tabAq").classList.toggle("act",id==="aq");
   $("tabTh").classList.toggle("act",id==="th");
   $("tabSet").classList.toggle("act",id==="set");
+  closePops();
   if(id==="aq"){ loadStatus(); renderCards(); }
-  if(id==="th") fillThresholds();
+  if(id==="th"){ renderThresholdCards(); fillThresholds(); }
   if(id==="set" && !wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
 }
 function beyond(v,lo,hi){
@@ -298,82 +408,248 @@ function levelFor(m,v){
   if(beyond(v, m.ilo?th[m.ilo]:null, m.ihi?th[m.ihi]:null)) return "info";
   return "ok";
 }
+function levelForValue(m,v){
+  const th=thSrc();
+  if(beyond(v, m.lo?th[m.lo]:null, m.hi?th[m.hi]:null)) return "warn";
+  if(beyond(v, m.ilo?th[m.ilo]:null, m.ihi?th[m.ihi]:null)) return "info";
+  return "ok";
+}
 function seriesOf(key){return history.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
 function minMax(arr){
   if(!arr.length) return ["--","--"];
   return [Math.min(...arr), Math.max(...arr)];
 }
+function ntpTs(ts){return Number(ts)>=1700000000}
+function histMeta(){
+  const n=history.length;
+  if(n<1) return {ntp:false,spanS:0,t0:0,t1:0,n:0};
+  const first=history[0], last=history[n-1];
+  if(ntpTs(first.ts) && ntpTs(last.ts) && Number(last.ts)>=Number(first.ts)){
+    return {ntp:true,spanS:Math.max(60, Number(last.ts)-Number(first.ts)), t0:Number(first.ts), t1:Number(last.ts), n};
+  }
+  return {ntp:false,spanS:Math.max(60,(n-1)*60), t0:0, t1:n-1, n};
+}
+function spanLabel(spanS){
+  const mins=Math.max(1, Math.round(spanS/60));
+  if(mins<90) return t("spanMin").replace("{n}", String(mins));
+  let h=Math.round((spanS/3600)*10)/10;
+  if(h>24) h=24;
+  const hs=(Math.abs(h-Math.round(h))<0.05)?String(Math.round(h)):h.toFixed(1);
+  return t("spanH").replace("{n}", hs);
+}
+function pad2(n){return String(n).padStart(2,"0")}
+function formatAbs(ts){
+  const d=new Date(Number(ts)*1000);
+  if(lang()==="de") return pad2(d.getDate())+"."+pad2(d.getMonth()+1)+"."+d.getFullYear()+", "+pad2(d.getHours())+":"+pad2(d.getMinutes())+" Uhr";
+  return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())+", "+pad2(d.getHours())+":"+pad2(d.getMinutes());
+}
+function formatTick(meta, frac){
+  if(meta.ntp){
+    const ts=meta.t0 + (meta.t1-meta.t0)*frac;
+    const d=new Date(ts*1000);
+    if(frac>=0.999) return t("now");
+    return pad2(d.getHours())+":"+pad2(d.getMinutes());
+  }
+  if(frac>=0.999) return t("now");
+  const ago=Math.round((1-frac)*meta.spanS/60);
+  return "-"+ago+"m";
+}
+function tooltipTime(sample, idx, meta){
+  if(meta.ntp && ntpTs(sample.ts)) return formatAbs(sample.ts);
+  const ago=Math.max(0, meta.n-1-idx);
+  if(ago===0) return t("now");
+  return t("agoMin").replace("{n}", String(ago));
+}
+function thSummary(m){
+  const th=thSrc();
+  const fv=v=>fmt(dispVal(m,v), m.k==="temperature"?1:m.d);
+  if(m.ilo) return t("info")+" "+fv(th[m.ilo])+"–"+fv(th[m.ihi])+" · "+t("warn")+" "+fv(th[m.lo])+"–"+fv(th[m.hi]);
+  return t("info")+" "+fv(th[m.ihi])+" · "+t("warn")+" "+fv(th[m.hi]);
+}
+function metricInfo(m){
+  return t({temperature:"infoTemp",humidity:"infoHum",voc:"infoVoc",nox:"infoNox",pm1:"infoPm1",pm25:"infoPm25",pm4:"infoPm4",pm10:"infoPm10"}[m.k]);
+}
 function chart(key,m){
-  const w=280,h=64,p=4;
-  const vals=history.map(s=>s[key]);
-  const nums=vals.filter(v=>v!==null&&v!==undefined&&!Number.isNaN(Number(v))).map(Number);
-  if(nums.length<2) return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
-  let lo=Math.min(...nums), hi=Math.max(...nums);
+  const w=640,h=200,pl=42,pr=10,pt=10,pb=24;
+  const meta=histMeta();
+  const pts=[];
+  history.forEach((s,i)=>{
+    const raw=s[key];
+    if(raw===null||raw===undefined||Number.isNaN(Number(raw))) return;
+    const v=dispVal(m, raw);
+    let frac=history.length<2?0:i/(history.length-1);
+    if(meta.ntp && ntpTs(s.ts) && meta.t1>meta.t0) frac=(Number(s.ts)-meta.t0)/(meta.t1-meta.t0);
+    pts.push({i,s,raw:Number(raw),v,frac});
+  });
+  if(pts.length<2){
+    charts[key]=null;
+    return `<svg class="chart" data-key="${key}" viewBox="0 0 ${w} ${h}"></svg>`;
+  }
+  let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v));
   const th=thSrc();
   const lines=[];
-  const add=(val,color)=>{if(val==null||val==="") return; const n=Number(val); if(Number.isNaN(n)) return; lines.push({n,color}); lo=Math.min(lo,n); hi=Math.max(hi,n);};
+  const add=(val,color)=>{
+    if(val==null||val==="") return;
+    const n=dispVal(m, Number(val));
+    if(Number.isNaN(n)) return;
+    lines.push({n,color});
+    lo=Math.min(lo,n); hi=Math.max(hi,n);
+  };
   if(m.ilo) add(th[m.ilo],"#f59e0b");
   if(m.ihi) add(th[m.ihi],"#f59e0b");
   if(m.lo) add(th[m.lo],"#ef4444");
   if(m.hi) add(th[m.hi],"#ef4444");
   if(hi-lo<0.1) hi=lo+0.1;
-  const xy=i=>{
-    const v=Number(vals[i]);
-    const x=p+i*(w-2*p)/(vals.length-1);
-    const y=h-p-((v-lo)/(hi-lo))*(h-2*p);
-    return [x,y,v];
-  };
-  let d="";
-  vals.forEach((v,i)=>{
-    if(v===null||v===undefined||Number.isNaN(Number(v))) return;
-    const [x,y]=xy(i);
-    d+=(d?" L":"M")+x.toFixed(1)+" "+y.toFixed(1);
-  });
-  const dashes=lines.map(t=>{
-    const y=h-p-((t.n-lo)/(hi-lo))*(h-2*p);
-    return `<line x1="${p}" y1="${y.toFixed(1)}" x2="${w-p}" y2="${y.toFixed(1)}" stroke="${t.color}" stroke-dasharray="4 3" stroke-width="1"/>`;
+  const pad=(hi-lo)*0.08; lo-=pad; hi+=pad;
+  const xOf=frac=>pl+frac*(w-pl-pr);
+  const yOf=v=>pt+(1-(v-lo)/(hi-lo))*(h-pt-pb);
+  pts.forEach(p=>{p.x=xOf(p.frac); p.y=yOf(p.v);});
+  let d="", area="";
+  pts.forEach((p,idx)=>{ d+=(idx?" L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1); });
+  area=d+" L"+pts[pts.length-1].x.toFixed(1)+" "+(h-pb).toFixed(1)+" L"+pts[0].x.toFixed(1)+" "+(h-pb).toFixed(1)+" Z";
+  const grid=[];
+  for(let g=0;g<4;g++){
+    const vv=hi-(hi-lo)*g/3;
+    const y=yOf(vv);
+    grid.push(`<line x1="${pl}" y1="${y.toFixed(1)}" x2="${w-pr}" y2="${y.toFixed(1)}" stroke="#24344d" stroke-width="1"/>`);
+    grid.push(`<text x="${pl-6}" y="${(y+3).toFixed(1)}" text-anchor="end" fill="#93a4bd" font-size="11">${fmt(vv, m.k==="temperature"?1:m.d)}</text>`);
+  }
+  const dashes=lines.map(ln=>{
+    if(ln.n<lo || ln.n>hi) return "";
+    const y=yOf(ln.n);
+    return `<line x1="${pl}" y1="${y.toFixed(1)}" x2="${w-pr}" y2="${y.toFixed(1)}" stroke="${ln.color}" stroke-dasharray="5 4" stroke-width="1.2"/>`;
   }).join("");
-  return `<svg viewBox="0 0 ${w} ${h}">${dashes}<path d="${d}" fill="none" stroke="#60a5fa" stroke-width="1.8"/></svg>`;
+  const ticks=[0,1/3,2/3,1].map(frac=>{
+    const x=xOf(frac);
+    return `<text x="${x.toFixed(1)}" y="${h-6}" text-anchor="${frac===0?"start":(frac===1?"end":"middle")}" fill="#93a4bd" font-size="11">${formatTick(meta,frac)}</text>`;
+  }).join("");
+  charts[key]={w,h,pl,pr,pt,pb,pts,meta,m};
+  const gid="g"+key;
+  return `<svg class="chart" data-key="${key}" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.38"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/></linearGradient></defs>
+    ${grid.join("")}${dashes}
+    <path d="${area}" fill="url(#${gid})" stroke="none"/>
+    <path d="${d}" fill="none" stroke="#60a5fa" stroke-width="2"/>
+    <g class="cross"></g>${ticks}
+  </svg>`;
+}
+function closePops(){
+  document.querySelectorAll(".mpop.show").forEach(p=>p.classList.remove("show"));
+  document.querySelectorAll(".mhead .infobtn[aria-expanded='true']").forEach(b=>b.setAttribute("aria-expanded","false"));
+}
+function placePop(pop, card){
+  pop.style.left="0"; pop.style.right="auto";
+  const pr=pop.getBoundingClientRect(), cr=card.getBoundingClientRect();
+  if(pr.right>cr.right-4){ pop.style.left="auto"; pop.style.right="0"; }
+  if(pop.getBoundingClientRect().left<8){ pop.style.left="0"; pop.style.right="auto"; }
+}
+function bindMetricInfo(){
+  document.querySelectorAll(".mhead .infobtn").forEach(btn=>{
+    const pop=btn.parentElement.querySelector(".mpop");
+    const card=btn.closest(".card");
+    const open=()=>{ closePops(); pop.classList.add("show"); btn.setAttribute("aria-expanded","true"); placePop(pop, card); };
+    btn.onclick=e=>{ e.stopPropagation(); if(pop.classList.contains("show")) closePops(); else open(); };
+    btn.onmouseenter=()=>{ if(window.matchMedia("(hover:hover)").matches) open(); };
+    btn.parentElement.onmouseleave=()=>{ if(window.matchMedia("(hover:hover)").matches) closePops(); };
+  });
+}
+function hideTip(wrap){
+  const tip=wrap.querySelector(".charttip"); if(tip) tip.classList.remove("show");
+  const cross=wrap.querySelector(".cross"); if(cross) cross.innerHTML="";
+}
+function showTip(svg, ev){
+  const key=svg.dataset.key, st=charts[key]; if(!st) return;
+  const wrap=svg.closest(".chartwrap");
+  const rect=svg.getBoundingClientRect();
+  const clientX=(ev.touches&&ev.touches[0])?ev.touches[0].clientX:ev.clientX;
+  const x=(clientX-rect.left)/rect.width*st.w;
+  let best=st.pts[0], bd=1e9;
+  st.pts.forEach(p=>{const d=Math.abs(p.x-x); if(d<bd){bd=d; best=p;}});
+  const cross=svg.querySelector(".cross");
+  cross.innerHTML=`<line x1="${best.x.toFixed(1)}" y1="${st.pt}" x2="${best.x.toFixed(1)}" y2="${st.h-st.pb}" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/>
+    <circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5" fill="#60a5fa" stroke="#dbeafe" stroke-width="2"/>`;
+  const level=levelForValue(st.m, best.raw);
+  const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
+  const tip=wrap.querySelector(".charttip");
+  const when=tooltipTime(best.s, best.i, st.meta);
+  const parts=when.split(", ");
+  tip.innerHTML=`<b>${parts[0]||when}</b>${parts[1]?parts[1]+"<br>":"<br>"}${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
+  tip.classList.add("show");
+  const px=(best.x/st.w)*rect.width, py=(best.y/st.h)*rect.height;
+  let left=px+12, top=Math.max(8, py-18);
+  tip.style.left=left+"px"; tip.style.top=top+"px";
+  const tw=tip.offsetWidth, th=tip.offsetHeight;
+  if(left+tw>rect.width-4) left=Math.max(4, px-tw-12);
+  if(top+th>rect.height-4) top=Math.max(4, rect.height-th-4);
+  tip.style.left=left+"px"; tip.style.top=top+"px";
+}
+function bindCharts(){
+  document.querySelectorAll("svg.chart").forEach(svg=>{
+    const wrap=svg.closest(".chartwrap");
+    svg.onmousemove=e=>showTip(svg,e);
+    svg.onmouseleave=()=>hideTip(wrap);
+    svg.ontouchstart=e=>{showTip(svg,e);};
+    svg.ontouchmove=e=>{showTip(svg,e);};
+  });
 }
 function renderCards(){
+  closePops();
   $("cards").innerHTML=METRICS.map(m=>{
     const v=status[m.k];
+    const shown=dispVal(m,v);
     const level=levelFor(m,v);
-    const mm=minMax(seriesOf(m.k));
+    const mm=minMax(seriesOf(m.k).map(x=>dispVal(m,x)));
     const badge=level==="warn"?"alert":(level==="info"?"info":"ok");
-    const label=level==="warn"?"Warn":(level==="info"?"Info":"OK");
-    return `<div class="card"><div class="lbl">${m.l}</div>
-      <div class="val">${fmt(v,m.d)} <small>${m.u}</small></div>
-      <div class="scale">${m.scale?`Scale ${m.scale}`:"&nbsp;"}</div>
+    const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
+    const meta=histMeta();
+    return `<div class="card"><div class="mhead"><div class="lbl">${m.l}</div>
+      <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
+      <div class="mpop" role="note">${metricInfo(m)}</div></div>
+      <div class="val">${fmt(shown,m.d)} <small>${unitOf(m)}</small></div>
+      <div class="scale">${m.scale?`${t("scale")} ${m.scale}`:"&nbsp;"}</div>
       <span class="badge ${badge}">${label}</span>
-      ${chart(m.k,m)}
-      <div class="meta"><span>24h min ${fmt(mm[0],m.d)}</span><span>24h max ${fmt(mm[1],m.d)}</span></div></div>`;
+      <div class="scale">${spanLabel(meta.spanS)} · ${thSummary(m)}</div>
+      <div class="chartwrap">${chart(m.k,m)}<div class="charttip"></div></div>
+      <div class="meta"><span>${t("min")} ${fmt(mm[0],m.d)}</span><span>${t("max")} ${fmt(mm[1],m.d)}</span></div></div>`;
   }).join("");
+  bindMetricInfo();
+  bindCharts();
+}
+function thDisplay(k,v){
+  if(v==null) return "";
+  if(isF() && TEMP_TH.includes(k)) return cToF(v).toFixed(1);
+  return String(v);
 }
 function renderThresholdCards(){
+  const hyst=`<div class="card thcard">
+    <div class="thhead"><h2>${t("hysteresis")}</h2>
+      <button type="button" class="infobtn" id="hystInfoBtn" aria-label="${t("hystAria")}" aria-expanded="false" aria-controls="hystInfo" onclick="toggleHystInfo()">i</button></div>
+    <div class="hystinfo" id="hystInfo" role="note">${t("hystInfo")}</div>
+    <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
+  </div>`;
   $("thCards").innerHTML=METRICS.map(m=>{
-    const step=m.d? "0.1":"1";
+    const step=(m.k==="temperature"||m.d)? "0.1":"1";
     const dual=!!m.ilo;
     const head=dual
-      ? `<span></span><span class="thcol">Min</span><span class="thcol">Max</span>`
-      : `<span></span><span class="thcol">Max</span>`;
+      ? `<span></span><span class="thcol">${t("min")}</span><span class="thcol">${t("max")}</span>`
+      : `<span></span><span class="thcol">${t("max")}</span>`;
     const info=dual
-      ? `<span class="thlvl th-info">Info</span><input id="${m.ilo}" type="number" step="${step}" aria-label="${m.t} Info min"><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`
-      : `<span class="thlvl th-info">Info</span><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`;
+      ? `<span class="thlvl th-info">${t("info")}</span><input id="${m.ilo}" type="number" step="${step}" aria-label="${m.t} Info min"><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`
+      : `<span class="thlvl th-info">${t("info")}</span><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`;
     const warn=dual
-      ? `<span class="thlvl th-warn">Warn</span><input id="${m.lo}" type="number" step="${step}" aria-label="${m.t} Warn min"><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`
-      : `<span class="thlvl th-warn">Warn</span><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`;
-    const badge=m.scale||m.u;
+      ? `<span class="thlvl th-warn">${t("warn")}</span><input id="${m.lo}" type="number" step="${step}" aria-label="${m.t} Warn min"><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`
+      : `<span class="thlvl th-warn">${t("warn")}</span><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`;
+    const badge=m.scale||unitOf(m);
     return `<div class="card thcard">
       <div class="thhead"><h2>${m.l}</h2><span class="unitbadge">${badge}</span></div>
-      <p class="optpill">Optimal: ${m.opt}</p>
+      <p class="optpill">${t("optimal")}: ${optOf(m)}</p>
       <div class="thmx ${dual?"mm":"mx"}">${head}${info}${warn}</div>
     </div>`;
-  }).join("");
+  }).join("")+hyst;
 }
 function setVal(id,val){const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;}
 function fillThresholds(){
-  TH_IDS.forEach(k=>{if(settings[k]!=null) setVal(k,settings[k]);});
+  TH_IDS.forEach(k=>{if(settings[k]!=null) setVal(k, thDisplay(k, settings[k]));});
 }
 function fillSettings(){
   const ids=["mqtt_host","mqtt_port","mqtt_user","webhook_url","webhook_interval","temp_offset","full_refresh_every",
@@ -384,25 +660,29 @@ function fillSettings(){
   setVal("use_dhcp",settings.use_dhcp?"1":"0");
   setVal("fan_auto_clean",settings.fan_auto_clean?"1":"0");
   setVal("wifi_ssid",settings.wifi_ssid||"");
+  setVal("ui_lang", settings.ui_lang==="de"?"de":"en");
+  setVal("temp_unit", settings.temp_unit==="F"?"F":"C");
   toggleStatic();
 }
 function toggleStatic(){$("staticBox").style.display=$("use_dhcp").value==="1"?"none":"block"}
 async function loadStatus(){
   const startedOnEdit=pauseBackgroundPoll();
   status=await fetch("/api/status").then(r=>r.json());
-  let wifiTxt="Wi-Fi: Offline", wifiCls="pill off";
+  if(status.ui_lang && !settings.ui_lang) settings.ui_lang=status.ui_lang;
+  if(status.temp_unit && !settings.temp_unit) settings.temp_unit=status.temp_unit;
+  let wifiTxt=t("wifiOff"), wifiCls="pill off";
   if(status.wifi){
     const rssi=(status.rssi??"--")+" dBm";
     const ssid=String(status.ssid||"").trim();
-    wifiTxt=ssid?("Wi-Fi: "+ssid+" ("+rssi+")"):("Wi-Fi connected ("+rssi+")");
+    wifiTxt=ssid?("Wi-Fi: "+ssid+" ("+rssi+")"):(t("wifiOn")+" ("+rssi+")");
     wifiCls="pill on";
   }else if(status.ap){
-    wifiTxt="AP: AirQuality-Station";
+    wifiTxt=t("apMode");
     wifiCls="pill warn";
   }
   setTxt("wifiPill", wifiTxt);
   if($("wifiPill").className!==wifiCls) $("wifiPill").className=wifiCls;
-  setTxt("mqttPill", status.mqtt?"MQTT on":"MQTT off");
+  setTxt("mqttPill", status.mqtt?t("mqttOn"):t("mqttOff"));
   const mqttCls="pill "+(status.mqtt?"on":"off");
   if($("mqttPill").className!==mqttCls) $("mqttPill").className=mqttCls;
   setTxt("ipPill", status.ip||"--");
@@ -412,7 +692,7 @@ async function loadStatus(){
     setTxt("netMac", status.mac||"--");
     setTxt("netRssi", (status.rssi??"--")+" dBm");
     const ver=String(status.firmware||"").replace(/^v/,"");
-    setTxt("otaVer", "Current Version: v"+(ver||"--"));
+    setTxt("otaVer", t("currentVer")+": v"+(ver||"--"));
     renderGithubOta(status.ota||{});
   }
   if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
@@ -422,30 +702,30 @@ function renderGithubOta(ota){
   const latest=String(ota.latest_version||"").replace(/^v/,"");
   const box=$("ghUpdateBox");
   if(ota.updating){
-    setTxt("ghOtaMsg","Downloading and flashing "+(ota.progress||0)+"% — device will reboot when finished.");
+    setTxt("ghOtaMsg", t("otaProg")+(ota.progress||0)+t("otaProg2"));
     const w=(ota.progress||0)+"%";
     if($("ghOtaBar").style.width!==w) $("ghOtaBar").style.width=w;
     setDisp(box,"block");
-    if(latest) setTxt("otaLatest","Update available: v"+latest);
+    if(latest) setTxt("otaLatest", t("updateAvail")+": v"+latest);
     return;
   }
-  if(ota.checking){setTxt("ghOtaMsg","Checking..."); return;}
+  if(ota.checking){setTxt("ghOtaMsg", t("checking")); return;}
   if(ota.error){setTxt("ghOtaMsg",ota.error); setDisp(box,"none"); return;}
   if(ota.update_available){
-    setTxt("ghOtaMsg","Update available");
-    setTxt("otaLatest","Update available: v"+(latest||"--"));
+    setTxt("ghOtaMsg", t("updateAvail"));
+    setTxt("otaLatest", t("updateAvail")+": v"+(latest||"--"));
     setDisp(box,"block");
     if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
     return;
   }
   setDisp(box,"none");
   if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
-  if(ota.latest_version) setTxt("ghOtaMsg","Up to date");
+  if(ota.latest_version) setTxt("ghOtaMsg", t("upToDate"));
 }
 async function checkGithubOta(){
-  $("ghOtaMsg").textContent="Checking...";
+  $("ghOtaMsg").textContent=t("checking");
   const r=await fetch("/api/ota/check",{method:"POST"});
-  if(!r.ok){$("ghOtaMsg").textContent="Check failed"; return;}
+  if(!r.ok){$("ghOtaMsg").textContent=t("checkFailed"); return;}
   for(let i=0;i<20;i++){
     await new Promise(res=>setTimeout(res,500));
     await loadStatus();
@@ -453,14 +733,16 @@ async function checkGithubOta(){
   }
 }
 async function installGithubOta(){
-  $("ghOtaMsg").textContent="Starting GitHub update…";
+  $("ghOtaMsg").textContent=t("otaStart");
   const r=await fetch("/api/ota/install",{method:"POST"});
-  if(!r.ok){$("ghOtaMsg").textContent="Update could not start"; return;}
-  $("ghOtaMsg").textContent="Downloading and flashing — device will reboot when finished.";
+  if(!r.ok){$("ghOtaMsg").textContent=t("otaFail"); return;}
+  $("ghOtaMsg").textContent=t("otaRun");
 }
 async function loadSettings(){
   settings=await fetch("/api/settings").then(r=>r.json());
+  applyI18n();
   fillSettings();
+  renderThresholdCards();
   fillThresholds();
   if($("aq").classList.contains("act")) renderCards();
 }
@@ -471,19 +753,23 @@ async function loadHistory(){
 }
 async function postSettings(body, msgId){
   const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(msgId) $(msgId).textContent=r.ok?"Saved":"Save failed";
+  if(msgId) $(msgId).textContent=r.ok?t("saved"):t("saveFailed");
   if(r.ok) await loadSettings();
   return r.ok;
 }
 function saveThresholds(ev){
   ev.preventDefault();
   const body={};
-  TH_IDS.forEach(k=>{body[k]=+($(k).value)||0});
+  TH_IDS.forEach(k=>{
+    let v=+($(k).value)||0;
+    if(isF() && TEMP_TH.includes(k)) v=fToC(v);
+    body[k]=v;
+  });
   postSettings(body,"thMsg");
 }
 function resetThresholdDefaults(){
-  TH_IDS.forEach(k=>{ if($(k)) $(k).value=TH_DEFAULTS[k]; });
-  $("thMsg").textContent="Recommended defaults loaded. Click Save Thresholds to apply.";
+  TH_IDS.forEach(k=>{ if($(k)) $(k).value=thDisplay(k, TH_DEFAULTS[k]); });
+  $("thMsg").textContent=t("defaultsLoaded");
 }
 function toggleHystInfo(){
   const box=$("hystInfo"), btn=$("hystInfoBtn");
@@ -491,6 +777,18 @@ function toggleHystInfo(){
   const open=!box.classList.contains("show");
   box.classList.toggle("show", open);
   btn.setAttribute("aria-expanded", open?"true":"false");
+}
+async function saveLangUnits(ev){
+  ev.preventDefault();
+  const body={ui_lang:$("ui_lang").value, temp_unit:$("temp_unit").value};
+  const ok=await postSettings(body,"langMsg");
+  if(ok){
+    applyI18n();
+    renderThresholdCards();
+    fillThresholds();
+    if($("aq").classList.contains("act")) renderCards();
+    await fetch("/api/refresh",{method:"POST"});
+  }
 }
 function saveNet(ev){ev.preventDefault();postSettings({
   use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value
@@ -515,16 +813,16 @@ function saveDisplay(ev){ev.preventDefault();postSettings({
 },"dispMsg")}
 async function cleanFan(){
   const r=await fetch("/api/sen55/clean",{method:"POST"});
-  $("dispMsg").textContent=r.ok?"SEN55 fan cleaning started":"Fan clean failed";
+  $("dispMsg").textContent=r.ok?t("fanOk"):t("fanFail");
 }
 function exportCsv(){location.href="/api/history.csv"}
 function exportConfig(){location.href="/api/config/export"}
 async function importConfig(){
   const f=$("cfgFile").files[0];
-  if(!f){$("cfgMsg").textContent="Choose a JSON backup first."; return;}
+  if(!f){$("cfgMsg").textContent=t("needJson"); return;}
   const text=await f.text();
   const r=await fetch("/api/config/import",{method:"POST",headers:{"Content-Type":"application/json"},body:text});
-  $("cfgMsg").textContent=r.ok?"Config imported":"Import failed";
+  $("cfgMsg").textContent=r.ok?t("imported"):t("importFail");
   if(r.ok) await loadSettings();
 }
 function onSsidSel(){
@@ -536,7 +834,7 @@ function rssiBars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"
 function fillSsidSel(nets){
   const cur=$("wifi_ssid").value;
   let html=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid}  ${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
-  html+=`<option value="__manual__">Manual SSID...</option>`;
+  html+=`<option value="__manual__">${t("manualSsidOpt")}</option>`;
   $("ssidSel").innerHTML=html;
   if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
   else if(cur){$("ssidSel").value="__manual__";$("manualWrap").style.display="block";}
@@ -555,7 +853,7 @@ async function pollScan(){
   return last.networks||[];
 }
 async function scanWifi(rescan){
-  $("ssidSel").innerHTML="<option>Scanning…</option>";
+  $("ssidSel").innerHTML=`<option>${t("scanning")}</option>`;
   try{
     if(rescan){
       await fetch("/api/wifi/scan?rescan=1");
@@ -567,7 +865,7 @@ async function scanWifi(rescan){
     if(list.length){fillSsidSel(list); return;}
     await fetch("/api/wifi/scan?rescan=1");
     fillSsidSel(await pollScan());
-  }catch(e){$("ssidSel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;}
+  }catch(e){$("ssidSel").innerHTML=`<option value="__manual__">${t("manualSsidOpt")}</option>`;}
 }
 function setBanner(cls,text){
   const b=$("wifiBanner"); b.className="banner show "+cls; b.innerHTML=text;
@@ -576,22 +874,22 @@ async function pollWifi(){
   for(let i=0;i<20;i++){
     await new Promise(r=>setTimeout(r,1000));
     const s=await fetch("/api/wifi/status").then(r=>r.json());
-    if(s.state==="connecting"){setBanner("wait","Connecting to Wi-Fi…"); continue;}
+    if(s.state==="connecting"){setBanner("wait", t("connecting")); continue;}
     if(s.state==="connected"){
-      setBanner("ok",`Connected. LAN IP ${s.ip}<br>Open <a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);
+      setBanner("ok",`${t("connected")}${s.ip}<br>${t("openUi")}<a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);
       return;
     }
-    if(s.state==="failed"){setBanner("bad","Wi-Fi failed: "+(s.reason||"unknown error")+". AP stays on so you can retry."); return;}
+    if(s.state==="failed"){setBanner("bad", t("wifiFail")+(s.reason||"unknown error")+t("retryAp")); return;}
   }
-  setBanner("bad","Wi-Fi test timed out. AP stays on so you can retry.");
+  setBanner("bad", t("wifiTimeout"));
 }
 async function saveWifi(ev){
   ev.preventDefault();
   const body={wifi_ssid:$("wifi_ssid").value};
   if($("wifi_password").value) body.wifi_password=$("wifi_password").value;
-  setBanner("wait","Saving and testing Wi-Fi…");
+  setBanner("wait", t("savingWifi"));
   const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(!r.ok){setBanner("bad","Save failed"); return;}
+  if(!r.ok){setBanner("bad", t("saveFailed")); return;}
   pollWifi();
 }
 async function refreshEpd(){await fetch("/api/refresh",{method:"POST"});}
@@ -601,15 +899,17 @@ drop.ondragleave=()=>drop.classList.remove("hl");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("hl"); if(e.dataTransfer.files[0]){otaFile=e.dataTransfer.files[0]; $("otaMsg").textContent=otaFile.name;}};
 fw.onchange=()=>{if(fw.files[0]){otaFile=fw.files[0]; $("otaMsg").textContent=otaFile.name;}};
 function uploadFw(){
-  const f=otaFile||fw.files[0]; if(!f){$("otaMsg").textContent="Choose firmware.ota.bin first."; return;}
+  const f=otaFile||fw.files[0]; if(!f){$("otaMsg").textContent=t("needFw"); return;}
   const xhr=new XMLHttpRequest();
   xhr.open("POST","/update");
-  xhr.upload.onprogress=e=>{if(e.lengthComputable){$("otaBar").style.width=(e.loaded/e.total*100)+"%"; $("otaMsg").textContent="Uploading "+Math.round(e.loaded/e.total*100)+"%";}};
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){$("otaBar").style.width=(e.loaded/e.total*100)+"%"; $("otaMsg").textContent=t("uploading")+Math.round(e.loaded/e.total*100)+"%";}};
   xhr.onload=()=>{$("otaMsg").textContent=xhr.responseText||("HTTP "+xhr.status)};
-  xhr.onerror=()=>{$("otaMsg").textContent="Upload failed"};
+  xhr.onerror=()=>{$("otaMsg").textContent=t("uploadFail")};
   const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
 }
+document.addEventListener("click", e=>{ if(!e.target.closest(".mhead") && !e.target.closest("#hystInfoBtn") && !e.target.closest("#hystInfo")) closePops(); });
 renderThresholdCards();
+applyI18n();
 loadStatus(); loadSettings(); loadHistory();
 setInterval(()=>{ if(!pauseBackgroundPoll()) loadStatus(); }, 5000);
 setInterval(()=>{ if(!pauseBackgroundPoll()) loadHistory(); }, 60000);
@@ -638,7 +938,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.2.1</p>
+<p>Firmware v2.2.2</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
