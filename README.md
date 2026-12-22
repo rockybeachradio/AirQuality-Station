@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.1.1`):** RAM **31.6%** (103,432 / 327,680 B), Flash **46.5%** (1,461,857 / 3,145,728 B)
+- **Resource usage (`v2.1.2`):** RAM **31.6%** (103,432 / 327,680 B), Flash **46.5%** (1,463,975 / 3,145,728 B)
 
 ---
 
@@ -34,7 +34,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Persistent 24h history:** Ring buffer in RAM flushed to LittleFS every 20 minutes so graphs survive reboots and OTA updates without wearing out flash
 - **Long-term stability:** Hardware task watchdog enabled, no periodic reboot workaround
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
-- **Dedicated Captive Portal Wi-Fi setup (`v2.1.1`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full two-tab WebUI.
+- **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full two-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
 - **Graphical WebUI:** Two tabs (`AirQuality`, `Settings`) with 24 h SVG trends, threshold badges, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
@@ -60,7 +60,7 @@ esptool.py --chip esp32c6 write_flash 0x0 firmware.factory.bin
 
 ### First Boot & Wi-Fi Setup
 
-On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it; the captive portal opens a lightweight **Wi-Fi Setup** page (`v2.1.1`). Pick or type your SSID and save. The station keeps the AP up while it tests the LAN connection and reports success (with the new IP) or a failure reason. Once connected, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page / GPIO3 QR code). If Wi-Fi needs to be changed later, hold the GPIO3 touch button for 10 seconds to reset credentials and reopen the captive portal.
+On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it; the captive portal opens a lightweight **Wi-Fi Setup** page (`v2.1.2`). Pick or type your SSID and save. The station keeps the AP up while it tests the LAN connection and reports success (with the new IP) or a failure reason. Once connected, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page / GPIO3 QR code). If Wi-Fi needs to be changed later, hold the GPIO3 touch button for 10 seconds to reset credentials and reopen the captive portal.
 
 ---
 

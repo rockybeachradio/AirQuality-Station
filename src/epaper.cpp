@@ -154,6 +154,14 @@ static void drawWifiIcon(int16_t cx, int16_t cy, bool connected, int8_t rssi) {
   }
 }
 
+static void drawDegreeC(int16_t x, int16_t baseline, uint16_t color) {
+  // FreeSansBold9pt7b is Adafruit GFX 7-bit ASCII and has no '°' glyph.
+  g_display.drawCircle(x + 2, baseline - 11, 2, color);
+  g_display.setTextColor(color);
+  g_display.setCursor(x + 6, baseline);
+  g_display.print("C");
+}
+
 static void drawMetricRow(int16_t y, const char *label, float value, int decimals, const char *unit,
                           uint8_t channel, bool alert) {
   char val[16];
@@ -165,25 +173,30 @@ static void drawMetricRow(int16_t y, const char *label, float value, int decimal
 
   int16_t vx = 78;
   int16_t baseline = y + 18;
-  if (alert && !isnan(value)) {
-    int16_t x1 = 0;
-    int16_t y1 = 0;
-    uint16_t tw = 0;
-    uint16_t th = 0;
-    g_display.getTextBounds(val, vx, baseline, &x1, &y1, &tw, &th);
+  int16_t x1 = 0;
+  int16_t y1 = 0;
+  uint16_t tw = 0;
+  uint16_t th = 0;
+  g_display.getTextBounds(val, vx, baseline, &x1, &y1, &tw, &th);
+
+  const bool invert = alert && !isnan(value);
+  if (invert) {
     g_display.fillRoundRect(x1 - 4, y1 - 2, tw + 8, th + 5, 3, GxEPD_BLACK);
     g_display.setTextColor(GxEPD_WHITE);
-    g_display.setCursor(vx, baseline);
-    g_display.print(val);
-    g_display.setTextColor(GxEPD_BLACK);
-  } else {
-    g_display.setCursor(vx, baseline);
-    g_display.print(val);
   }
+  g_display.setCursor(vx, baseline);
+  g_display.print(val);
+  g_display.setTextColor(GxEPD_BLACK);
 
   if (unit && unit[0]) {
-    g_display.setCursor(132, baseline);
-    g_display.print(unit);
+    // Keep 6 px after the value, and clear the alert pill's 4 px right padding.
+    int16_t unit_x = x1 + (int16_t)tw + (invert ? 10 : 6);
+    if (unit[0] == 'C' && unit[1] == '\0') {
+      drawDegreeC(unit_x, baseline, GxEPD_BLACK);
+    } else {
+      g_display.setCursor(unit_x, baseline);
+      g_display.print(unit);
+    }
   }
   drawSparkline(kGraphOriginX, y, 194, 28, channel);
 }
@@ -195,17 +208,26 @@ static void renderDashboard(const AppState &st) {
   g_display.setTextColor(GxEPD_BLACK);
 
   const SensorReadings &r = st.readings;
-  if (r.valid && alerts.any) {
-    drawWarningTriangle(6, 4);
-  }
+
+  wifiFormatTime(line, sizeof(line), "%a  %d %b %Y");
+  g_display.setFont(&FreeSansBold9pt7b);
+  g_display.setCursor(8, 16);
+  g_display.print(line[0] ? line : "Waiting for NTP");
 
   wifiFormatTime(line, sizeof(line), "%H:%M");
   g_display.setFont(&FreeSansBold12pt7b);
   g_display.setCursor(kGraphOriginX, 22);
   g_display.print(line[0] ? line : "--:--");
 
+  // Top-right: optional update icon, warning triangle, then Wi-Fi.
+  // Wi-Fi is centered at x=378 (radius 14). Keep an 8 px gap so icons never overlap.
+  int16_t icon_x = 338;
+  if (r.valid && alerts.any) {
+    drawWarningTriangle(icon_x, 4);
+    icon_x -= 24;
+  }
   if (otaUpdateAvailable()) {
-    drawUpdateIcon(348, 4);
+    drawUpdateIcon(icon_x, 4);
   }
   drawWifiIcon(378, 8, st.wifi_connected, st.rssi);
 

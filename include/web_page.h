@@ -11,7 +11,7 @@ static const char INDEX_HTML[] PROGMEM = R"HTML(
 <title>AirQuality Station</title>
 <style>
 :root{--bg:#0b1220;--card:#152033;--line:#24344d;--txt:#e8eef8;--mut:#93a4bd;--acc:#3b82f6;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);touch-action:manipulation}
 header{position:sticky;top:0;z-index:5;background:#10192b;border-bottom:1px solid var(--line);padding:12px 16px}
 .top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 h1{margin:0;font-size:1.15rem} .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -31,6 +31,7 @@ main{padding:16px;max-width:1100px;margin:auto}
 .ok{background:#14532d;color:#bbf7d0}.alert{background:#7f1d1d;color:#fecaca}
 svg{width:100%;height:64px;display:block;margin-top:8px;background:#0e1728;border-radius:8px}
 label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
+input,select,button{font-size:16px;touch-action:manipulation}
 input,select,button.btn{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--txt)}
 button.btn{cursor:pointer;background:var(--acc);border:0;font-weight:700;margin-top:10px}
 button.sec{background:#1d2b44}
@@ -223,15 +224,18 @@ const METRICS=[
   {k:"pm4",l:"PM4.0",u:"µg/m³",d:1,hi:"pm4_max"},
   {k:"pm10",l:"PM10",u:"µg/m³",d:1,hi:"pm10_max"}
 ];
-let status={}, settings={}, history=[], otaFile=null, apTabApplied=false;
+let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false;
 const $=id=>document.getElementById(id);
 function fmt(v,d){return (v===null||v===undefined||Number.isNaN(v))?"--":Number(v).toFixed(d)}
+function setTxt(id,val){const el=$(id); if(!el) return; val=String(val); if(el.textContent!==val) el.textContent=val;}
+function setDisp(el,val){if(el && el.style.display!==val) el.style.display=val;}
 function showTab(id){
   $("aq").classList.toggle("act",id==="aq");
   $("set").classList.toggle("act",id==="set");
   $("tabAq").classList.toggle("act",id==="aq");
   $("tabSet").classList.toggle("act",id==="set");
-  if(id==="set") scanWifi(false);
+  if(id==="aq") renderCards();
+  if(id==="set" && !wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
 }
 function alertFor(m,v){
   if(status.alerts && typeof status.alerts[m.k==="temperature"?"temp":m.k]==="boolean"){
@@ -293,52 +297,57 @@ function fillSettings(){
   const ids=["temp_min","temp_max","humidity_min","humidity_max","voc_max","nox_max","pm1_max","pm25_max","pm4_max","pm10_max",
     "hysteresis_pct","mqtt_host","mqtt_port","mqtt_user","webhook_url","webhook_interval","temp_offset","full_refresh_every",
     "static_ip","gateway","subnet","dns","web_user"];
-  ids.forEach(k=>{if($(k)&&settings[k]!=null)$(k).value=settings[k]});
-  $("mqtt_enabled").value=settings.mqtt_enabled?"1":"0";
-  $("webhook_enabled").value=settings.webhook_enabled?"1":"0";
-  $("use_dhcp").value=settings.use_dhcp?"1":"0";
-  $("fan_auto_clean").value=settings.fan_auto_clean?"1":"0";
-  $("wifi_ssid").value=settings.wifi_ssid||"";
+  const setVal=(id,val)=>{const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;};
+  ids.forEach(k=>{if(settings[k]!=null) setVal(k,settings[k]);});
+  setVal("mqtt_enabled",settings.mqtt_enabled?"1":"0");
+  setVal("webhook_enabled",settings.webhook_enabled?"1":"0");
+  setVal("use_dhcp",settings.use_dhcp?"1":"0");
+  setVal("fan_auto_clean",settings.fan_auto_clean?"1":"0");
+  setVal("wifi_ssid",settings.wifi_ssid||"");
   toggleStatic();
 }
 function toggleStatic(){$("staticBox").style.display=$("use_dhcp").value==="1"?"none":"block"}
 async function loadStatus(){
   status=await fetch("/api/status").then(r=>r.json());
-  $("wifiPill").textContent=status.wifi?"Wi-Fi":(status.ap?"AP":"Offline");
-  $("wifiPill").className="pill "+(status.wifi?"on":"off");
-  $("mqttPill").textContent=status.mqtt?"MQTT on":"MQTT off";
-  $("mqttPill").className="pill "+(status.mqtt?"on":"off");
-  $("ipPill").textContent=status.ip||"--";
-  $("netIp").textContent=status.ip||"--";
-  $("netMac").textContent=status.mac||"--";
-  $("netRssi").textContent=(status.rssi??"--")+" dBm";
+  setTxt("wifiPill", status.wifi?"Wi-Fi":(status.ap?"AP":"Offline"));
+  const wifiCls="pill "+(status.wifi?"on":"off");
+  if($("wifiPill").className!==wifiCls) $("wifiPill").className=wifiCls;
+  setTxt("mqttPill", status.mqtt?"MQTT on":"MQTT off");
+  const mqttCls="pill "+(status.mqtt?"on":"off");
+  if($("mqttPill").className!==mqttCls) $("mqttPill").className=mqttCls;
+  setTxt("ipPill", status.ip||"--");
+  setTxt("netIp", status.ip||"--");
+  setTxt("netMac", status.mac||"--");
+  setTxt("netRssi", (status.rssi??"--")+" dBm");
   const ver=String(status.firmware||"").replace(/^v/,"");
-  $("otaVer").textContent="Current Version: v"+(ver||"--");
+  setTxt("otaVer", "Current Version: v"+(ver||"--"));
   renderGithubOta(status.ota||{});
   if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
-  renderCards();
+  if($("aq").classList.contains("act")) renderCards();
 }
 function renderGithubOta(ota){
   const latest=String(ota.latest_version||"").replace(/^v/,"");
+  const box=$("ghUpdateBox");
   if(ota.updating){
-    $("ghOtaMsg").textContent="Downloading and flashing "+(ota.progress||0)+"% — device will reboot when finished.";
-    $("ghOtaBar").style.width=(ota.progress||0)+"%";
-    $("ghUpdateBox").style.display="block";
-    if(latest) $("otaLatest").textContent="Update available: v"+latest;
+    setTxt("ghOtaMsg","Downloading and flashing "+(ota.progress||0)+"% — device will reboot when finished.");
+    const w=(ota.progress||0)+"%";
+    if($("ghOtaBar").style.width!==w) $("ghOtaBar").style.width=w;
+    setDisp(box,"block");
+    if(latest) setTxt("otaLatest","Update available: v"+latest);
     return;
   }
-  if(ota.checking){$("ghOtaMsg").textContent="Checking..."; return;}
-  if(ota.error){$("ghOtaMsg").textContent=ota.error; $("ghUpdateBox").style.display="none"; return;}
+  if(ota.checking){setTxt("ghOtaMsg","Checking..."); return;}
+  if(ota.error){setTxt("ghOtaMsg",ota.error); setDisp(box,"none"); return;}
   if(ota.update_available){
-    $("ghOtaMsg").textContent="Update available";
-    $("otaLatest").textContent="Update available: v"+(latest||"--");
-    $("ghUpdateBox").style.display="block";
-    $("ghOtaBar").style.width="0";
+    setTxt("ghOtaMsg","Update available");
+    setTxt("otaLatest","Update available: v"+(latest||"--"));
+    setDisp(box,"block");
+    if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
     return;
   }
-  $("ghUpdateBox").style.display="none";
-  $("ghOtaBar").style.width="0";
-  if(ota.latest_version) $("ghOtaMsg").textContent="Up to date";
+  setDisp(box,"none");
+  if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
+  if(ota.latest_version) setTxt("ghOtaMsg","Up to date");
 }
 async function checkGithubOta(){
   $("ghOtaMsg").textContent="Checking...";
@@ -359,12 +368,12 @@ async function installGithubOta(){
 async function loadSettings(){
   settings=await fetch("/api/settings").then(r=>r.json());
   fillSettings();
-  renderCards();
+  if($("aq").classList.contains("act")) renderCards();
 }
 async function loadHistory(){
   const h=await fetch("/api/history").then(r=>r.json());
   history=h.samples||[];
-  renderCards();
+  if($("aq").classList.contains("act")) renderCards();
 }
 async function postSettings(body, msgId){
   const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -416,7 +425,7 @@ async function importConfig(){
 }
 function onSsidSel(){
   const v=$("ssidSel").value;
-  if(v==="__manual__"){$("manualWrap").style.display="block";$("wifi_ssid").focus();}
+  if(v==="__manual__"){$("manualWrap").style.display="block";}
   else {$("manualWrap").style.display="none"; if(v) $("wifi_ssid").value=v;}
 }
 function rssiBars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
@@ -505,19 +514,21 @@ static const char PORTAL_HTML[] PROGMEM = R"HTML(
 <meta http-equiv="Cache-Control" content="no-store"/>
 <title>AirQuality Station — Wi-Fi Setup</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;touch-action:manipulation}
 form{width:100%;max-width:420px;background:#152033;border:1px solid #24344d;border-radius:16px;padding:18px}
 h1{margin:0 0 4px;font-size:1.1rem}p{color:#93a4bd;font-size:.82rem;margin:0 0 12px}
 label{display:block;margin:.5rem 0 .12rem;color:#93a4bd;font-size:.82rem}
-input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #24344d;background:#0e1728;color:#e8eef8}
+input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #24344d;background:#0e1728;color:#e8eef8;font-size:16px;touch-action:manipulation}
 button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#3b82f6}.sec{background:#1d2b44}
 #b{display:none;margin:10px 0;padding:10px;border-radius:10px;font-weight:600}#b.s{display:block}
 .ok{background:#14532d;color:#dcfce7}.bad{background:#7f1d1d;color:#fee2e2}.wait{background:#1e3a5f;color:#dbeafe}
 .f{margin:12px 0 0;text-align:center}.f a{color:#93a4bd;font-size:.8rem}#m{display:none}
+.pwrow{display:flex;gap:8px;align-items:stretch}.pwrow input{flex:1;width:auto}.pwrow button{width:auto;margin-top:0;padding:10px 12px;white-space:nowrap}
+.hint{margin:6px 0 0;font-size:.75rem;color:#93a4bd}
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.1.1</p>
+<p>Firmware v2.1.2</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
@@ -525,7 +536,11 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 <label>SSID / Username</label>
 <input type="text" name="username" id="ssid" autocomplete="username" autocapitalize="off" spellcheck="false">
 <label>Password</label>
+<div class="pwrow">
 <input type="password" name="password" id="pw" autocomplete="current-password">
+<button class="sec" type="button" id="pwToggle" onclick="togglePw()">Show</button>
+</div>
+<p class="hint">iOS tip: for Password Manager AutoFill, open http://192.168.4.1 in Safari.</p>
 <div id="b" class="wait"></div>
 <button class="pri" type="submit">Save &amp; Connect</button>
 <p class="f"><a href="/?full=1">Open full WebUI</a></p>
@@ -533,7 +548,8 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 <script>
 const $=i=>document.getElementById(i);
 function bars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
-function pick(){const v=$("sel").value;if(v==="__manual__"){$("m").style.display="block";$("ssid").focus()}else{$("m").style.display="none";if(v)$("ssid").value=v}}
+function pick(){const v=$("sel").value;if(v==="__manual__"){$("m").style.display="block"}else{$("m").style.display="none";if(v)$("ssid").value=v}}
+function togglePw(){const p=$("pw"),b=$("pwToggle");if(p.type==="password"){p.type="text";b.textContent="Hide"}else{p.type="password";b.textContent="Show"}}
 function fill(nets){const cur=$("ssid").value;let h=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid} ${bars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");h+=`<option value="__manual__">Manual SSID...</option>`;$("sel").innerHTML=h;if(cur&&[...$("sel").options].some(o=>o.value===cur))$("sel").value=cur;else if(!cur&&$("sel").options.length){$("sel").selectedIndex=0;pick()}}
 async function pollScan(){for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,400));const s=await fetch("/api/wifi/scan?status=1").then(r=>r.json());if(!s.scanning)return s.networks||[]}return[]}
 async function scan(re){$("sel").innerHTML="<option>Scanning…</option>";try{if(re){await fetch("/api/wifi/scan?rescan=1");fill(await pollScan());return}const n=await fetch("/api/wifi/scan").then(r=>r.json());fill(Array.isArray(n)?n:(n.networks||[]))}catch(e){$("sel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;$("m").style.display="block"}}
