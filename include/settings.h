@@ -48,6 +48,7 @@ struct Settings {
   char web_password[kPassMax + 1];
   char ui_lang[4];
   char temp_unit[2];
+  char device_name[kDeviceNameMax + 1];
 };
 
 void settingsInit();
@@ -60,3 +61,5 @@ float settingsTempOffset();
 uint8_t settingsFullRefreshEvery();
 bool settingsWebAuthEnabled();
 void settingsClearWifi();
+void settingsResetAll();
+void settingsMdnsHostname(char *buf, size_t len);

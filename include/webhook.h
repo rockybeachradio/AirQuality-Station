@@ -2,3 +2,4 @@
 
 void webhookLoop();
 void webhookReload();
+bool webhookHasError();

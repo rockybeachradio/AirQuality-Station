@@ -196,10 +196,20 @@ static void startAp() {
   Serial.printf("Captive portal AP '%s' at %s\n", kApSsid, ip);
 }
 
+static void currentHostname(char *buf, size_t len) {
+  settingsMdnsHostname(buf, len);
+  if (!buf[0]) {
+    strncpy(buf, kHostname, len - 1);
+    buf[len - 1] = '\0';
+  }
+}
+
 static void beginStaConnect() {
   Settings s = settingsGet();
   wifiApplyNetworkConfig();
-  WiFi.setHostname(kHostname);
+  char host[33];
+  currentHostname(host, sizeof(host));
+  WiFi.setHostname(host);
   WiFi.begin(s.wifi_ssid, s.wifi_password);
   g_sta_connecting = true;
   g_connect_started = millis();
@@ -243,10 +253,12 @@ static void onStaConnected() {
   ssid[sizeof(ssid) - 1] = '\0';
   appStateSetWifi(true, ip, ssid, (int8_t)WiFi.RSSI());
   if (!g_mdns_started) {
-    if (MDNS.begin(kMdnsName)) {
+    char host[33];
+    currentHostname(host, sizeof(host));
+    if (MDNS.begin(host)) {
       MDNS.addService("http", "tcp", kHttpPort);
       g_mdns_started = true;
-      Serial.println("mDNS: airquality-station.local");
+      Serial.printf("mDNS: %s.local\n", host);
     }
   }
   wifiStartNtp();
@@ -523,6 +535,34 @@ void wifiMac(char *buf, size_t len) {
   uint8_t mac[6];
   WiFi.macAddress(mac);
   snprintf(buf, len, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
+
+void wifiMdnsHostname(char *buf, size_t len) { currentHostname(buf, len); }
+
+void wifiApplyHostname() {
+  char host[33];
+  currentHostname(host, sizeof(host));
+  WiFi.setHostname(host);
+  if (g_mdns_started) {
+    MDNS.end();
+    g_mdns_started = false;
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    if (MDNS.begin(host)) {
+      MDNS.addService("http", "tcp", kHttpPort);
+      g_mdns_started = true;
+      Serial.printf("mDNS: %s.local\n", host);
+    }
+  }
+}
+
+void wifiPortalResetCredentials() {
+  settingsClearWifi();
+  g_mdns_started = false;
+  MDNS.end();
+  WiFi.disconnect(true, true);
+  WiFi.mode(WIFI_OFF);
+  Serial.println("Wi-Fi credentials erased for factory reset");
 }
 
 void wifiForgetAndStartAp() {

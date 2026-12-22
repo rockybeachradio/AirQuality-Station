@@ -94,6 +94,23 @@ static void clampSettings(Settings &s) {
     s.temp_unit[0] = 'C';
   }
   s.temp_unit[1] = '\0';
+
+  // Trim device_name and fall back to the default friendly name when empty.
+  char *start = s.device_name;
+  while (*start == ' ' || *start == '\t') {
+    start++;
+  }
+  if (start != s.device_name) {
+    memmove(s.device_name, start, strlen(start) + 1);
+  }
+  size_t n = strlen(s.device_name);
+  while (n > 0 && (s.device_name[n - 1] == ' ' || s.device_name[n - 1] == '\t')) {
+    s.device_name[--n] = '\0';
+  }
+  if (s.device_name[0] == '\0') {
+    strncpy(s.device_name, kDefaultDeviceName, sizeof(s.device_name) - 1);
+    s.device_name[sizeof(s.device_name) - 1] = '\0';
+  }
 }
 
 static void loadDefaults(Settings &s) {
@@ -130,6 +147,7 @@ static void loadDefaults(Settings &s) {
   strncpy(s.subnet, "255.255.255.0", sizeof(s.subnet) - 1);
   strncpy(s.ui_lang, "en", sizeof(s.ui_lang) - 1);
   strncpy(s.temp_unit, "C", sizeof(s.temp_unit) - 1);
+  strncpy(s.device_name, kDefaultDeviceName, sizeof(s.device_name) - 1);
 }
 
 static void nvsLogSpace() {
@@ -211,6 +229,9 @@ void settingsInit() {
   if (g_prefs.isKey("temp_unit")) {
     g_prefs.getString("temp_unit", g_settings.temp_unit, sizeof(g_settings.temp_unit));
   }
+  if (g_prefs.isKey("dev_name")) {
+    g_prefs.getString("dev_name", g_settings.device_name, sizeof(g_settings.device_name));
+  }
   clampSettings(g_settings);
 }
 
@@ -271,6 +292,7 @@ void settingsSave(const Settings &in) {
   putStr("web_pass", s.web_password);
   putStr("ui_lang", s.ui_lang);
   putStr("temp_unit", s.temp_unit);
+  putStr("dev_name", s.device_name);
 }
 
 bool settingsHasWifi() {
@@ -304,4 +326,46 @@ void settingsClearWifi() {
   s.wifi_ssid[0] = '\0';
   s.wifi_password[0] = '\0';
   settingsSave(s);
+}
+
+void settingsResetAll() {
+  xSemaphoreTake(g_mutex, portMAX_DELAY);
+  g_prefs.clear();
+  loadDefaults(g_settings);
+  Settings copy = g_settings;
+  xSemaphoreGive(g_mutex);
+  settingsSave(copy);
+  Serial.println("NVS settings namespace cleared and defaults restored");
+}
+
+void settingsMdnsHostname(char *buf, size_t len) {
+  if (!buf || len == 0) {
+    return;
+  }
+  Settings s = settingsGet();
+  size_t used = 0;
+  bool pending_hyphen = false;
+  for (const unsigned char *p = (const unsigned char *)s.device_name; *p && used + 1 < len; p++) {
+    char c = (char)*p;
+    if (c >= 'A' && c <= 'Z') {
+      c = (char)(c - 'A' + 'a');
+    }
+    const bool alnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    if (alnum) {
+      if (pending_hyphen && used > 0 && used + 1 < len) {
+        buf[used++] = '-';
+      }
+      pending_hyphen = false;
+      if (used + 1 < len) {
+        buf[used++] = c;
+      }
+    } else if (c == ' ' || c == '-' || c == '_' || c == '.') {
+      pending_hyphen = used > 0;
+    }
+  }
+  buf[used] = '\0';
+  if (used == 0) {
+    strncpy(buf, kMdnsName, len - 1);
+    buf[len - 1] = '\0';
+  }
 }

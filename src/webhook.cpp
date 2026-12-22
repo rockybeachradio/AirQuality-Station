@@ -10,8 +10,22 @@
 #include "wifi_portal.h"
 
 static uint32_t g_last_push = 0;
+static bool g_last_ok = true;
+static bool g_attempted = false;
 
-void webhookReload() { g_last_push = 0; }
+void webhookReload() {
+  g_last_push = 0;
+  g_last_ok = true;
+  g_attempted = false;
+}
+
+bool webhookHasError() {
+  Settings s = settingsGet();
+  if (!s.webhook_enabled || s.webhook_url[0] == '\0') {
+    return false;
+  }
+  return g_attempted && !g_last_ok;
+}
 
 void webhookLoop() {
   Settings s = settingsGet();
@@ -41,10 +55,14 @@ void webhookLoop() {
   http.setTimeout(4000);
   if (!http.begin(s.webhook_url)) {
     Serial.println("Webhook begin failed");
+    g_attempted = true;
+    g_last_ok = false;
     return;
   }
   http.addHeader("Content-Type", "application/json");
   int code = http.POST((uint8_t *)payload, strlen(payload));
   Serial.printf("Webhook POST -> %d\n", code);
+  g_attempted = true;
+  g_last_ok = (code >= 200 && code < 300);
   http.end();
 }

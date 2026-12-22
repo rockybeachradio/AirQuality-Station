@@ -25,6 +25,7 @@
 #include "wifi_portal.h"
 
 static WebServer g_server(kHttpPort);
+static uint32_t g_reboot_at = 0;
 
 static void sendJson(int code, const char *json) {
   g_server.send(code, "application/json", json);
@@ -39,7 +40,8 @@ static bool requireAuth() {
   if (g_server.authenticate(user, s.web_password)) {
     return true;
   }
-  g_server.requestAuthentication(BASIC_AUTH, "AirQuality Station", "Authentication required");
+  const char *realm = s.device_name[0] ? s.device_name : kDefaultDeviceName;
+  g_server.requestAuthentication(BASIC_AUTH, realm, "Authentication required");
   return false;
 }
 
@@ -135,8 +137,10 @@ static void handleStatus() {
   jsonEscape(ota_err, sizeof(ota_err), ota.error);
   char ui_lang[8];
   char temp_unit[4];
+  char device_name[kDeviceNameMax * 2 + 1];
   jsonEscape(ui_lang, sizeof(ui_lang), cfg.ui_lang);
   jsonEscape(temp_unit, sizeof(temp_unit), cfg.temp_unit);
+  jsonEscape(device_name, sizeof(device_name), cfg.device_name);
   char dew_point[16];
   char abs_humidity[16];
   jsonNumOrNull(dew_point, sizeof(dew_point), st.readings.valid,
@@ -155,8 +159,9 @@ static void handleStatus() {
            "\"dew_point\":%s,\"abs_humidity\":%s,"
            "\"temp_offset\":%.1f,\"full_refresh_every\":%u,"
            "\"rssi\":%d,\"uptime\":%lu,\"wifi\":%s,\"mqtt\":%s,\"ap\":%s,"
+           "\"mqtt_enabled\":%s,\"webhook_enabled\":%s,\"webhook_error\":%s,"
            "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u,"
-           "\"ui_lang\":\"%s\",\"temp_unit\":\"%s\","
+           "\"ui_lang\":\"%s\",\"temp_unit\":\"%s\",\"device_name\":\"%s\","
            "\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,\"humidity_max\":%.1f,"
            "\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,\"pm25_max\":%.1f,"
            "\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
@@ -176,8 +181,10 @@ static void handleStatus() {
            st.readings.temperature, st.readings.voc, st.readings.nox, dew_point, abs_humidity,
            cfg.temp_offset_c, (unsigned)cfg.full_refresh_every, (int)st.rssi,
            (unsigned long)((millis() - st.boot_ms) / 1000), st.wifi_connected ? "true" : "false",
-           st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false", ip, ssid, mac,
-           (unsigned)historyCount(), ui_lang, temp_unit, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
+           st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false",
+           cfg.mqtt_enabled ? "true" : "false", cfg.webhook_enabled ? "true" : "false",
+           webhookHasError() ? "true" : "false", ip, ssid, mac,
+           (unsigned)historyCount(), ui_lang, temp_unit, device_name, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
            cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
            cfg.pm10_max, alerts_json, info_alerts_json, alertsOverallStatus(), cfg.temp_min,
            cfg.temp_max, cfg.humidity_min, cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max,
@@ -280,6 +287,7 @@ static void handleGetSettings() {
   doc["web_password_set"] = s.web_password[0] != '\0';
   doc["ui_lang"] = s.ui_lang;
   doc["temp_unit"] = s.temp_unit;
+  doc["device_name"] = s.device_name;
   String out;
   serializeJson(doc, out);
   g_server.send(200, "application/json", out);
@@ -304,6 +312,7 @@ static void handlePostSettings() {
   bool wifi_changed = false;
   bool net_changed = false;
   bool display_changed = false;
+  bool name_changed = false;
   if (!doc["wifi_ssid"].isNull()) {
     char tmp[kSsidMax + 1];
     copyJsonString(doc["wifi_ssid"], tmp, sizeof(tmp));
@@ -476,6 +485,16 @@ static void handlePostSettings() {
       display_changed = true;
     }
   }
+  if (!doc["device_name"].isNull()) {
+    char prev[kDeviceNameMax + 1];
+    strncpy(prev, s.device_name, sizeof(prev) - 1);
+    prev[sizeof(prev) - 1] = '\0';
+    copyJsonString(doc["device_name"], s.device_name, sizeof(s.device_name));
+    if (strncmp(prev, s.device_name, sizeof(prev)) != 0) {
+      name_changed = true;
+      display_changed = true;
+    }
+  }
 
   settingsSave(s);
   mqttReload();
@@ -483,6 +502,8 @@ static void handlePostSettings() {
   sen55ApplyFanAutoClean(s.fan_auto_clean);
   if (wifi_changed || (net_changed && settingsHasWifi())) {
     wifiApplyNewCredentials();
+  } else if (name_changed) {
+    wifiApplyHostname();
   }
   if (display_changed) {
     epaperRequest(DisplayPage::Dashboard, true);
@@ -687,6 +708,7 @@ static void handleConfigExport() {
   doc["web_user"] = s.web_user;
   doc["ui_lang"] = s.ui_lang;
   doc["temp_unit"] = s.temp_unit;
+  doc["device_name"] = s.device_name;
   String out;
   serializeJsonPretty(doc, out);
   g_server.sendHeader("Content-Disposition", "attachment; filename=\"airquality-config.json\"");
@@ -797,15 +819,29 @@ static void handleConfigImport() {
   if (!doc["temp_unit"].isNull()) {
     copyJsonString(doc["temp_unit"], s.temp_unit, sizeof(s.temp_unit));
   }
+  if (!doc["device_name"].isNull()) {
+    copyJsonString(doc["device_name"], s.device_name, sizeof(s.device_name));
+  }
   settingsSave(s);
   mqttReload();
   webhookReload();
   sen55ApplyFanAutoClean(s.fan_auto_clean);
+  wifiApplyHostname();
   if (settingsHasWifi()) {
     wifiApplyNewCredentials();
   }
   epaperRequest(DisplayPage::Dashboard, true);
   sendJson(200, "{\"ok\":true}");
+}
+
+static void handleFactoryReset() {
+  if (!requireAuth()) {
+    return;
+  }
+  settingsResetAll();
+  wifiPortalResetCredentials();
+  sendJson(200, "{\"ok\":true,\"rebooting\":true}");
+  g_reboot_at = millis() + 500;
 }
 
 static void handleTouch() {
@@ -844,6 +880,7 @@ void webBegin() {
   g_server.on("/api/history.csv", HTTP_GET, handleHistoryCsv);
   g_server.on("/api/config/export", HTTP_GET, handleConfigExport);
   g_server.on("/api/config/import", HTTP_POST, handleConfigImport);
+  g_server.on("/api/factory-reset", HTTP_POST, handleFactoryReset);
   g_server.on("/update", HTTP_POST, handleOtaFinished, handleOtaUpload);
 
   g_server.on("/generate_204", HTTP_GET, handleCaptive);
@@ -856,6 +893,13 @@ void webBegin() {
   Serial.println("HTTP server started on port 80");
 }
 
-void webLoop() { g_server.handleClient(); }
+void webLoop() {
+  g_server.handleClient();
+  if (g_reboot_at != 0 && (int32_t)(millis() - g_reboot_at) >= 0) {
+    Serial.println("Factory reset complete, rebooting");
+    delay(20);
+    ESP.restart();
+  }
+}
 
 void webReload() {}
