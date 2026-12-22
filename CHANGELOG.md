@@ -7,6 +7,7 @@
 - **Captive portal usability:** Password field has a Show/Hide toggle and a one-line hint to open `http://192.168.4.1` in Safari for iOS Password Manager AutoFill.
 - **E-paper header:** Weekday and date are restored on the top-left (`Tue  22 Dec 2026`). The threshold warning `!` triangle moves to the top-right, immediately left of the Wi-Fi icon (and left of the update icon when both are shown), without overlapping the centered `HH:MM` clock.
 - **E-paper units:** Each metric unit is drawn immediately after the measured value width (`getTextBounds`) with 6 px spacing. Temperature uses a drawn degree ring plus `C` (`°C`) because FreeSansBold9pt7b is Adafruit GFX 7-bit ASCII and has no degree glyph. Alert pills keep framing the value, with the unit placed after the pill padding.
+- **WebFlasher header:** `Firmware v2.1.2` now sits under the tagline as a muted-blue badge. The bottom version footer is removed.
 - Firmware version is now `2.1.2`. WebFlasher images and `manifest.json` are updated accordingly.
 
 ## v2.1.1 (2026-12-22) – iPhone AP stability and lightweight Wi-Fi setup portal

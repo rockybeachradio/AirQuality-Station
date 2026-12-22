@@ -147,7 +147,7 @@ def _update_index_version(project_dir, version_tag):
     with open(index_path, "r", encoding="utf-8") as handle:
         html = handle.read()
     updated = re.sub(
-        r'(<div class="version">Firmware )v?[^<&]+',
+        r'(<div class="version">Firmware )v?[^<]+',
         r"\1" + version_tag,
         html,
         count=1,
