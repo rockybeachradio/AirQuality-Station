@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.2.0`):** RAM **31.9%** (104,504 / 327,680 B), Flash **46.8%** (1,471,869 / 3,145,728 B)
+- **Resource usage (`v2.2.1`):** RAM **31.9%** (104,504 / 327,680 B), Flash **46.9%** (1,476,063 / 3,145,728 B)
 
 ---
 
@@ -28,7 +28,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Platform:** PlatformIO + `pioarduino` **55.03.313** (Arduino Core **3.3.13**, ESP-IDF **5.5.6**), custom dual-OTA + LittleFS partition table
 - **All 8 SEN55 measurements:** PM1.0, PM2.5, PM4.0, PM10, humidity, temperature, VOC index, and NOx index
 - **Temperature calibration:** `-2.0 °C` hardware compensation plus an additional WebUI/NVS software offset
-- **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels; header shows `HH:MM`, a Wi-Fi icon, and a warning triangle when any reading is outside its configured threshold; out-of-range values are inverted; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
+- **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels, with units after each value (`°C`, `%`, `Idx` for VOC/NOx, `µg/m³` for PM1.0–PM10); header shows `HH:MM`, a Wi-Fi icon, and a warning triangle when any reading is outside its configured threshold; out-of-range values are inverted; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
 - **Dedicated FreeRTOS display task:** SPI and BUSY waits never block sensor reads, Wi-Fi, MQTT, or the web server; display updates pause automatically during OTA
 - **Touch button (GPIO3):** Short press opens a 15-second device-info page with a WebUI QR code. Holding GPIO3 for 10 seconds clears Wi-Fi credentials and starts the `AirQuality-Station` captive portal.
 - **Persistent 24h history:** Ring buffer in RAM flushed to LittleFS every 20 minutes so graphs survive reboots and OTA updates without wearing out flash
@@ -36,8 +36,8 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
 - **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full three-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
-- **Graphical WebUI (`v2.2.0`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with complete units, 24 h SVG trends, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps.
-- **Two-level thresholds:** Info and Warn limits are stored in NVS. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
+- **Graphical WebUI (`v2.2.1`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with complete units, 24 h SVG trends, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps.
+- **Two-level thresholds:** Info and Warn limits are stored in NVS. The Thresholds tab shows each metric as a card with an Optimal pill and an aligned Info/Warn Min/Max matrix. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
 - **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI, or check/install the latest GitHub Release (`firmware.ota.bin`) with live progress
 
