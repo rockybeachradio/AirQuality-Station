@@ -30,3 +30,7 @@ const char *wifiTestStateName();
 void wifiTestIp(char *buf, size_t len);
 const char *wifiTestReason();
 int wifiScanJson(char *buf, size_t len);
+const char *wifiScanCache();
+bool wifiScanBusy();
+void wifiScanRequestRescan();
+int wifiScanStatusJson(char *buf, size_t len);
