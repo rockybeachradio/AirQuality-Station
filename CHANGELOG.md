@@ -1,5 +1,16 @@
 # AirQuality Station – CHANGELOG
 
+## [2.2.0] (2026-12-22) – Info/Warn thresholds, complete WebUI units, and stable editing tabs
+- **Three-tab WebUI:** Navigation is now `AirQuality` | `Thresholds` | `Settings`. Threshold editing moved out of Settings into a dedicated Thresholds tab.
+- **Editing-tab stability:** Background `loadStatus()` and `loadHistory()` polling pause completely while either Thresholds or Settings is active, so timers no longer mutate those forms, steal focus, or jump the page. Returning to AirQuality immediately refreshes live values. `loadHistory()` still rebuilds cards only while AirQuality is visible.
+- **Header Wi-Fi status:** `#wifiPill` shows `Wi-Fi: <ssid> (<rssi> dBm)` when connected (green), `AP: AirQuality-Station` in AP mode (blue), and `Wi-Fi: Offline` when disconnected (red). The pill stays prominent at the top of the header on desktop and mobile.
+- **Complete units:** AirQuality cards and Thresholds rows show `°C`, `%`, `Index` (VOC/NOx scale `1–500`), and `µg/m³` for PM1.0/PM2.5/PM4.0/PM10.
+- **Two-level thresholds:** Each metric has a read-only Optimal suggestion plus editable Info and Warn thresholds. Defaults: Info temp `18–24 °C`, humidity `35–60 %`, VOC `150`, NOx `20`, PM `10/15/25/45`; Warn temp `16–26 °C`, humidity `30–65 %`, VOC `250`, NOx `50`, PM `25/35/50/75`. Hysteresis remains editable, with Save Thresholds and Reset to Recommended Defaults.
+- **WebUI badges and charts:** Cards show OK (green), Info (amber), or Warn (red). Sparklines draw Info lines in amber dashed (`#f59e0b`) and Warn lines in red dashed (`#ef4444`).
+- **API / NVS compatibility:** Info thresholds (`temp_info_min`, `temp_info_max`, `humidity_info_min`, `humidity_info_max`, `voc_info_max`, `nox_info_max`, `pm1_info_max`, `pm25_info_max`, `pm4_info_max`, `pm10_info_max`) are stored in NVS and exposed on `/api/settings`, `/api/status` `thresholds`, and config export/import. Existing Warn field names and `alerts` booleans stay backwards-compatible for Homey Pro and MQTT. E-paper alerts remain Warn-based.
+- **Captive portal iOS tip:** The Wi-Fi setup hint now tells iOS users to copy the Wi-Fi password from their password manager and paste it, because AutoFill is blocked on local `http://` setup pages.
+- Firmware version is now `2.2.0`. WebFlasher images and `manifest.json` are updated accordingly.
+
 ## [2.1.2] (2026-12-22) – iOS WebUI focus/zoom fix and e-paper header restore
 - **iOS Safari auto-zoom:** Full WebUI (`/?full=1`) and captive-portal inputs, selects, and buttons now use `font-size: 16px` plus `touch-action: manipulation`, so focusing a field no longer zooms the page.
 - **No forced SSID focus:** Selecting Manual SSID no longer calls `.focus()` on the SSID field in either the full WebUI or the Wi-Fi setup portal.

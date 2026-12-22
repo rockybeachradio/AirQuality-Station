@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.1.2"
+#define FW_VERSION "2.2.0"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION
@@ -91,18 +91,28 @@ static constexpr float kMinTempOffsetC = -10.0f;
 static constexpr float kMaxTempOffsetC = 10.0f;
 
 // -----------------------------------------------------------------------------
-// Threshold defaults from airquality-station.yaml
+// Threshold defaults: Warn (e-paper / Homey / MQTT alerts) and Info (WebUI)
 // -----------------------------------------------------------------------------
-static constexpr float kDefaultTempMin = 19.0f;
-static constexpr float kDefaultTempMax = 22.0f;
-static constexpr float kDefaultHumidityMin = 40.0f;
-static constexpr float kDefaultHumidityMax = 60.0f;
-static constexpr float kDefaultVocMax = 400.0f;
-static constexpr float kDefaultNoxMax = 40.0f;
-static constexpr float kDefaultPm1Max = 10.0f;
-static constexpr float kDefaultPm25Max = 15.0f;
-static constexpr float kDefaultPm4Max = 25.0f;
-static constexpr float kDefaultPm10Max = 40.0f;
+static constexpr float kDefaultTempMin = 16.0f;
+static constexpr float kDefaultTempMax = 26.0f;
+static constexpr float kDefaultHumidityMin = 30.0f;
+static constexpr float kDefaultHumidityMax = 65.0f;
+static constexpr float kDefaultVocMax = 250.0f;
+static constexpr float kDefaultNoxMax = 50.0f;
+static constexpr float kDefaultPm1Max = 25.0f;
+static constexpr float kDefaultPm25Max = 35.0f;
+static constexpr float kDefaultPm4Max = 50.0f;
+static constexpr float kDefaultPm10Max = 75.0f;
+static constexpr float kDefaultTempInfoMin = 18.0f;
+static constexpr float kDefaultTempInfoMax = 24.0f;
+static constexpr float kDefaultHumidityInfoMin = 35.0f;
+static constexpr float kDefaultHumidityInfoMax = 60.0f;
+static constexpr float kDefaultVocInfoMax = 150.0f;
+static constexpr float kDefaultNoxInfoMax = 20.0f;
+static constexpr float kDefaultPm1InfoMax = 10.0f;
+static constexpr float kDefaultPm25InfoMax = 15.0f;
+static constexpr float kDefaultPm4InfoMax = 25.0f;
+static constexpr float kDefaultPm10InfoMax = 45.0f;
 static constexpr float kDefaultHysteresisPct = 2.0f;
 static constexpr float kMinHysteresisPct = 0.0f;
 static constexpr float kMaxHysteresisPct = 20.0f;
@@ -140,7 +150,7 @@ static constexpr UBaseType_t kDisplayTaskPriority = 1;
 // -----------------------------------------------------------------------------
 // Buffer sizes (fixed, no heap churn in loops)
 // -----------------------------------------------------------------------------
-static constexpr size_t kJsonStatusBytes = 3072;
+static constexpr size_t kJsonStatusBytes = 4096;
 static constexpr size_t kLineBufBytes = 192;
 static constexpr size_t kSsidMax = 32;
 static constexpr size_t kPassMax = 64;

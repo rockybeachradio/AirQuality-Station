@@ -37,6 +37,8 @@ static bool updateRangeAlert(bool currently, float value, float min_v, float max
   return value < min_v || value > max_v;
 }
 
+// E-paper, MQTT, and Homey alerts stay Warn-based (temp_min/max, voc_max, ...).
+// Info thresholds are WebUI-only and do not change the existing alerts booleans.
 void alertsUpdate(const SensorReadings &r, const Settings &cfg) {
   if (!g_mutex) {
     g_mutex = xSemaphoreCreateMutex();

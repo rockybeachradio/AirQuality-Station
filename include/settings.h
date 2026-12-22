@@ -27,6 +27,16 @@ struct Settings {
   float pm25_max;
   float pm4_max;
   float pm10_max;
+  float temp_info_min;
+  float temp_info_max;
+  float humidity_info_min;
+  float humidity_info_max;
+  float voc_info_max;
+  float nox_info_max;
+  float pm1_info_max;
+  float pm25_info_max;
+  float pm4_info_max;
+  float pm10_info_max;
   float hysteresis_pct;
   bool fan_auto_clean;
   bool use_dhcp;

@@ -15,8 +15,10 @@ static const char INDEX_HTML[] PROGMEM = R"HTML(
 header{position:sticky;top:0;z-index:5;background:#10192b;border-bottom:1px solid var(--line);padding:12px 16px}
 .top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 h1{margin:0;font-size:1.15rem} .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pill{font-size:.78rem;padding:4px 8px;border-radius:999px;background:#1d2b44;color:var(--mut)}
+.pill{font-size:.78rem;padding:4px 8px;border-radius:999px;background:#1d2b44;color:var(--mut);font-weight:700}
 .pill.on{color:#bbf7d0;background:#14532d}.pill.off{color:#fecaca;background:#7f1d1d}
+.pill.warn{color:#bfdbfe;background:#1e3a5f}
+#wifiPill{font-size:.86rem;padding:6px 12px;line-height:1.3;white-space:normal;max-width:100%}
 nav{display:flex;gap:8px;margin-top:10px}
 nav button{flex:1;border:0;border-radius:10px;padding:10px;background:#1d2b44;color:var(--txt);font-weight:700;cursor:pointer}
 nav button.act{background:var(--acc)}
@@ -26,9 +28,9 @@ main{padding:16px;max-width:1100px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .card h2{margin:0 0 10px;font-size:1rem}
 .lbl{color:var(--mut);font-size:.8rem}.val{font-size:1.7rem;font-weight:800;margin:4px 0}
-.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:.78rem;margin-top:6px}
+.meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:.75rem;margin-top:6px}
 .badge{font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
-.ok{background:#14532d;color:#bbf7d0}.alert{background:#7f1d1d;color:#fecaca}
+.ok{background:#14532d;color:#bbf7d0}.info{background:#78350f;color:#fde68a}.alert{background:#7f1d1d;color:#fecaca}
 svg{width:100%;height:64px;display:block;margin-top:8px;background:#0e1728;border-radius:8px}
 label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
 input,select,button{font-size:16px;touch-action:manipulation}
@@ -44,7 +46,18 @@ button.sec{background:#1d2b44}
 .bar>i{display:block;height:100%;width:0;background:var(--acc)}
 .fwver{font-size:1.15rem;font-weight:800;margin:0 0 12px}
 small{color:var(--mut)}
-@media(max-width:640px){.row{grid-template-columns:1fr}}
+.opt{color:var(--mut);font-size:.82rem;margin:0 0 8px}
+.scale{color:var(--mut);font-size:.75rem;min-height:1.1em;margin-top:-2px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
+.legend i{display:inline-block;width:18px;border-top:2px dashed;margin-right:6px;vertical-align:middle}
+.legend .info-line{border-color:#f59e0b}.legend .warn-line{border-color:#ef4444}
+@media(max-width:640px){
+  .row{grid-template-columns:1fr}
+  .top{flex-direction:column;align-items:stretch}
+  .pills{width:100%}
+  #wifiPill{flex:1 1 100%;text-align:center;font-size:.92rem}
+  nav button{padding:10px 6px;font-size:.9rem}
+}
 </style>
 </head>
 <body>
@@ -60,6 +73,7 @@ small{color:var(--mut)}
   </div>
   <nav>
     <button id="tabAq" class="act" onclick="showTab('aq')">AirQuality</button>
+    <button id="tabTh" onclick="showTab('th')">Thresholds</button>
     <button id="tabSet" onclick="showTab('set')">Settings</button>
   </nav>
 </header>
@@ -68,36 +82,22 @@ small{color:var(--mut)}
     <div class="grid" id="cards"></div>
     <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()">Export 24h CSV</button></p>
   </section>
-  <section id="set" class="tab">
-    <div class="grid">
-      <form class="card" onsubmit="saveThresholds(event)">
-        <h2>Thresholds (Grenzwerte)</h2>
-        <div class="row">
-          <div><label>Temp min °C</label><input id="temp_min" type="number" step="0.1"></div>
-          <div><label>Temp max °C</label><input id="temp_max" type="number" step="0.1"></div>
-        </div>
-        <div class="row">
-          <div><label>Humidity min %</label><input id="humidity_min" type="number" step="0.1"></div>
-          <div><label>Humidity max %</label><input id="humidity_max" type="number" step="0.1"></div>
-        </div>
-        <div class="row">
-          <div><label>VOC max</label><input id="voc_max" type="number" step="1"></div>
-          <div><label>NOx max</label><input id="nox_max" type="number" step="1"></div>
-        </div>
-        <div class="row">
-          <div><label>PM1.0 max</label><input id="pm1_max" type="number" step="0.1"></div>
-          <div><label>PM2.5 max</label><input id="pm25_max" type="number" step="0.1"></div>
-        </div>
-        <div class="row">
-          <div><label>PM4.0 max</label><input id="pm4_max" type="number" step="0.1"></div>
-          <div><label>PM10 max</label><input id="pm10_max" type="number" step="0.1"></div>
-        </div>
+  <section id="th" class="tab">
+    <p class="legend"><span><i class="info-line"></i>Info</span><span><i class="warn-line"></i>Warn (e-paper alerts)</span></p>
+    <form id="thForm" onsubmit="saveThresholds(event)">
+      <div class="grid" id="thCards"></div>
+      <div class="card" style="margin-top:12px">
+        <h2>Hysteresis</h2>
         <label>Hysteresis (%)</label>
         <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
-        <button class="btn" type="submit">Save thresholds</button>
+        <button class="btn" type="submit">Save Thresholds</button>
+        <button class="btn sec" type="button" onclick="resetThresholdDefaults()">Reset to Recommended Defaults</button>
         <small id="thMsg"></small>
-      </form>
-
+      </div>
+    </form>
+  </section>
+  <section id="set" class="tab">
+    <div class="grid">
       <form class="card" id="wifiForm" onsubmit="saveWifi(event)">
         <h2>Wi-Fi Settings</h2>
         <label>Network</label>
@@ -215,38 +215,54 @@ small{color:var(--mut)}
 </main>
 <script>
 const METRICS=[
-  {k:"temperature",l:"Temperature",u:"°C",d:1,lo:"temp_min",hi:"temp_max"},
-  {k:"humidity",l:"Humidity",u:"%",d:0,lo:"humidity_min",hi:"humidity_max"},
-  {k:"voc",l:"VOC Index",u:"",d:0,hi:"voc_max"},
-  {k:"nox",l:"NOx Index",u:"",d:0,hi:"nox_max"},
-  {k:"pm1",l:"PM1.0",u:"µg/m³",d:1,hi:"pm1_max"},
-  {k:"pm25",l:"PM2.5",u:"µg/m³",d:1,hi:"pm25_max"},
-  {k:"pm4",l:"PM4.0",u:"µg/m³",d:1,hi:"pm4_max"},
-  {k:"pm10",l:"PM10",u:"µg/m³",d:1,hi:"pm10_max"}
+  {k:"temperature",l:"Temperature",t:"Temperature",u:"°C",d:1,scale:"",opt:"19 – 23 °C",lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
+  {k:"humidity",l:"Humidity",t:"Humidity",u:"%",d:0,scale:"",opt:"40 – 60 %",lo:"humidity_min",hi:"humidity_max",ilo:"humidity_info_min",ihi:"humidity_info_max"},
+  {k:"voc",l:"VOC Index",t:"VOC",u:"Index",d:0,scale:"1–500",opt:"1 – 150",hi:"voc_max",ihi:"voc_info_max"},
+  {k:"nox",l:"NOx Index",t:"NOx",u:"Index",d:0,scale:"1–500",opt:"1 – 20",hi:"nox_max",ihi:"nox_info_max"},
+  {k:"pm1",l:"PM1.0",t:"PM1.0",u:"µg/m³",d:1,scale:"",opt:"< 10 µg/m³",hi:"pm1_max",ihi:"pm1_info_max"},
+  {k:"pm25",l:"PM2.5",t:"PM2.5",u:"µg/m³",d:1,scale:"",opt:"< 15 µg/m³",hi:"pm25_max",ihi:"pm25_info_max"},
+  {k:"pm4",l:"PM4.0",t:"PM4.0",u:"µg/m³",d:1,scale:"",opt:"< 25 µg/m³",hi:"pm4_max",ihi:"pm4_info_max"},
+  {k:"pm10",l:"PM10",t:"PM10",u:"µg/m³",d:1,scale:"",opt:"< 45 µg/m³",hi:"pm10_max",ihi:"pm10_info_max"}
 ];
+const TH_DEFAULTS={
+  temp_info_min:18.0,temp_info_max:24.0,humidity_info_min:35.0,humidity_info_max:60.0,
+  voc_info_max:150,nox_info_max:20,pm1_info_max:10.0,pm25_info_max:15.0,pm4_info_max:25.0,pm10_info_max:45.0,
+  temp_min:16.0,temp_max:26.0,humidity_min:30.0,humidity_max:65.0,
+  voc_max:250,nox_max:50,pm1_max:25.0,pm25_max:35.0,pm4_max:50.0,pm10_max:75.0,
+  hysteresis_pct:2.0
+};
+const TH_IDS=["temp_info_min","temp_info_max","humidity_info_min","humidity_info_max","voc_info_max","nox_info_max","pm1_info_max","pm25_info_max","pm4_info_max","pm10_info_max","temp_min","temp_max","humidity_min","humidity_max","voc_max","nox_max","pm1_max","pm25_max","pm4_max","pm10_max","hysteresis_pct"];
 let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false;
 const $=id=>document.getElementById(id);
 function fmt(v,d){return (v===null||v===undefined||Number.isNaN(v))?"--":Number(v).toFixed(d)}
 function setTxt(id,val){const el=$(id); if(!el) return; val=String(val); if(el.textContent!==val) el.textContent=val;}
 function setDisp(el,val){if(el && el.style.display!==val) el.style.display=val;}
+function pauseBackgroundPoll(){return $("th").classList.contains("act")||$("set").classList.contains("act")}
+function thSrc(){return Object.assign({}, settings, status.thresholds||{})}
 function showTab(id){
   $("aq").classList.toggle("act",id==="aq");
+  $("th").classList.toggle("act",id==="th");
   $("set").classList.toggle("act",id==="set");
   $("tabAq").classList.toggle("act",id==="aq");
+  $("tabTh").classList.toggle("act",id==="th");
   $("tabSet").classList.toggle("act",id==="set");
-  if(id==="aq") renderCards();
+  if(id==="aq"){ loadStatus(); renderCards(); }
+  if(id==="th") fillThresholds();
   if(id==="set" && !wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
 }
-function alertFor(m,v){
-  if(status.alerts && typeof status.alerts[m.k==="temperature"?"temp":m.k]==="boolean"){
-    const key=m.k==="temperature"?"temp":m.k;
-    return !!status.alerts[key];
-  }
+function beyond(v,lo,hi){
   if(v===null||v===undefined||Number.isNaN(v)) return false;
-  const th=status.thresholds||settings;
-  if(m.lo && v<th[m.lo]) return true;
-  if(m.hi && v>th[m.hi]) return true;
+  if(lo!=null && lo!=="" && v<Number(lo)) return true;
+  if(hi!=null && hi!=="" && v>Number(hi)) return true;
   return false;
+}
+function levelFor(m,v){
+  const key=m.k==="temperature"?"temp":m.k;
+  const th=thSrc();
+  if(status.alerts && typeof status.alerts[key]==="boolean" && status.alerts[key]) return "warn";
+  if(beyond(v, m.lo?th[m.lo]:null, m.hi?th[m.hi]:null)) return "warn";
+  if(beyond(v, m.ilo?th[m.ilo]:null, m.ihi?th[m.ihi]:null)) return "info";
+  return "ok";
 }
 function seriesOf(key){return history.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
 function minMax(arr){
@@ -259,9 +275,13 @@ function chart(key,m){
   const nums=vals.filter(v=>v!==null&&v!==undefined&&!Number.isNaN(Number(v))).map(Number);
   if(nums.length<2) return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
   let lo=Math.min(...nums), hi=Math.max(...nums);
+  const th=thSrc();
   const lines=[];
-  if(m.lo && settings[m.lo]!=null){lines.push(Number(settings[m.lo])); lo=Math.min(lo,settings[m.lo]); hi=Math.max(hi,settings[m.lo]);}
-  if(m.hi && settings[m.hi]!=null){lines.push(Number(settings[m.hi])); lo=Math.min(lo,settings[m.hi]); hi=Math.max(hi,settings[m.hi]);}
+  const add=(val,color)=>{if(val==null||val==="") return; const n=Number(val); if(Number.isNaN(n)) return; lines.push({n,color}); lo=Math.min(lo,n); hi=Math.max(hi,n);};
+  if(m.ilo) add(th[m.ilo],"#f59e0b");
+  if(m.ihi) add(th[m.ihi],"#f59e0b");
+  if(m.lo) add(th[m.lo],"#ef4444");
+  if(m.hi) add(th[m.hi],"#ef4444");
   if(hi-lo<0.1) hi=lo+0.1;
   const xy=i=>{
     const v=Number(vals[i]);
@@ -276,28 +296,49 @@ function chart(key,m){
     d+=(d?" L":"M")+x.toFixed(1)+" "+y.toFixed(1);
   });
   const dashes=lines.map(t=>{
-    const y=h-p-((t-lo)/(hi-lo))*(h-2*p);
-    return `<line x1="${p}" y1="${y.toFixed(1)}" x2="${w-p}" y2="${y.toFixed(1)}" stroke="#f59e0b" stroke-dasharray="4 3" stroke-width="1"/>`;
+    const y=h-p-((t.n-lo)/(hi-lo))*(h-2*p);
+    return `<line x1="${p}" y1="${y.toFixed(1)}" x2="${w-p}" y2="${y.toFixed(1)}" stroke="${t.color}" stroke-dasharray="4 3" stroke-width="1"/>`;
   }).join("");
   return `<svg viewBox="0 0 ${w} ${h}">${dashes}<path d="${d}" fill="none" stroke="#60a5fa" stroke-width="1.8"/></svg>`;
 }
 function renderCards(){
   $("cards").innerHTML=METRICS.map(m=>{
     const v=status[m.k];
-    const bad=alertFor(m,v);
+    const level=levelFor(m,v);
     const mm=minMax(seriesOf(m.k));
+    const badge=level==="warn"?"alert":(level==="info"?"info":"ok");
+    const label=level==="warn"?"Warn":(level==="info"?"Info":"OK");
     return `<div class="card"><div class="lbl">${m.l}</div>
       <div class="val">${fmt(v,m.d)} <small>${m.u}</small></div>
-      <span class="badge ${bad?"alert":"ok"}">${bad?"Alert":"OK"}</span>
+      <div class="scale">${m.scale?`Scale ${m.scale}`:"&nbsp;"}</div>
+      <span class="badge ${badge}">${label}</span>
       ${chart(m.k,m)}
       <div class="meta"><span>24h min ${fmt(mm[0],m.d)}</span><span>24h max ${fmt(mm[1],m.d)}</span></div></div>`;
   }).join("");
 }
+function renderThresholdCards(){
+  $("thCards").innerHTML=METRICS.map(m=>{
+    const step=m.d? "0.1":"1";
+    const unit=m.u;
+    const info=m.ilo
+      ? `<div class="row"><div><label>Info min ${unit}</label><input id="${m.ilo}" type="number" step="${step}"></div><div><label>Info max ${unit}</label><input id="${m.ihi}" type="number" step="${step}"></div></div>`
+      : `<label>Info max ${unit}</label><input id="${m.ihi}" type="number" step="${step}">`;
+    const warn=m.lo
+      ? `<div class="row"><div><label>Warn min ${unit}</label><input id="${m.lo}" type="number" step="${step}"></div><div><label>Warn max ${unit}</label><input id="${m.hi}" type="number" step="${step}"></div></div>`
+      : `<label>Warn max ${unit}</label><input id="${m.hi}" type="number" step="${step}">`;
+    return `<div class="card"><h2>${m.t} <small>${unit}</small></h2>
+      <p class="opt">Optimal (recommended): ${m.opt}</p>
+      ${m.scale?`<p class="scale">Scale ${m.scale}</p>`:""}
+      ${info}${warn}</div>`;
+  }).join("");
+}
+function setVal(id,val){const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;}
+function fillThresholds(){
+  TH_IDS.forEach(k=>{if(settings[k]!=null) setVal(k,settings[k]);});
+}
 function fillSettings(){
-  const ids=["temp_min","temp_max","humidity_min","humidity_max","voc_max","nox_max","pm1_max","pm25_max","pm4_max","pm10_max",
-    "hysteresis_pct","mqtt_host","mqtt_port","mqtt_user","webhook_url","webhook_interval","temp_offset","full_refresh_every",
+  const ids=["mqtt_host","mqtt_port","mqtt_user","webhook_url","webhook_interval","temp_offset","full_refresh_every",
     "static_ip","gateway","subnet","dns","web_user"];
-  const setVal=(id,val)=>{const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;};
   ids.forEach(k=>{if(settings[k]!=null) setVal(k,settings[k]);});
   setVal("mqtt_enabled",settings.mqtt_enabled?"1":"0");
   setVal("webhook_enabled",settings.webhook_enabled?"1":"0");
@@ -308,20 +349,33 @@ function fillSettings(){
 }
 function toggleStatic(){$("staticBox").style.display=$("use_dhcp").value==="1"?"none":"block"}
 async function loadStatus(){
+  const startedOnEdit=pauseBackgroundPoll();
   status=await fetch("/api/status").then(r=>r.json());
-  setTxt("wifiPill", status.wifi?"Wi-Fi":(status.ap?"AP":"Offline"));
-  const wifiCls="pill "+(status.wifi?"on":"off");
+  let wifiTxt="Wi-Fi: Offline", wifiCls="pill off";
+  if(status.wifi){
+    const rssi=(status.rssi??"--")+" dBm";
+    const ssid=String(status.ssid||"").trim();
+    wifiTxt=ssid?("Wi-Fi: "+ssid+" ("+rssi+")"):("Wi-Fi connected ("+rssi+")");
+    wifiCls="pill on";
+  }else if(status.ap){
+    wifiTxt="AP: AirQuality-Station";
+    wifiCls="pill warn";
+  }
+  setTxt("wifiPill", wifiTxt);
   if($("wifiPill").className!==wifiCls) $("wifiPill").className=wifiCls;
   setTxt("mqttPill", status.mqtt?"MQTT on":"MQTT off");
   const mqttCls="pill "+(status.mqtt?"on":"off");
   if($("mqttPill").className!==mqttCls) $("mqttPill").className=mqttCls;
   setTxt("ipPill", status.ip||"--");
-  setTxt("netIp", status.ip||"--");
-  setTxt("netMac", status.mac||"--");
-  setTxt("netRssi", (status.rssi??"--")+" dBm");
-  const ver=String(status.firmware||"").replace(/^v/,"");
-  setTxt("otaVer", "Current Version: v"+(ver||"--"));
-  renderGithubOta(status.ota||{});
+  const onEdit=pauseBackgroundPoll();
+  if(!onEdit || startedOnEdit){
+    setTxt("netIp", status.ip||"--");
+    setTxt("netMac", status.mac||"--");
+    setTxt("netRssi", (status.rssi??"--")+" dBm");
+    const ver=String(status.firmware||"").replace(/^v/,"");
+    setTxt("otaVer", "Current Version: v"+(ver||"--"));
+    renderGithubOta(status.ota||{});
+  }
   if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
   if($("aq").classList.contains("act")) renderCards();
 }
@@ -368,6 +422,7 @@ async function installGithubOta(){
 async function loadSettings(){
   settings=await fetch("/api/settings").then(r=>r.json());
   fillSettings();
+  fillThresholds();
   if($("aq").classList.contains("act")) renderCards();
 }
 async function loadHistory(){
@@ -381,13 +436,16 @@ async function postSettings(body, msgId){
   if(r.ok) await loadSettings();
   return r.ok;
 }
-function saveThresholds(ev){ev.preventDefault();postSettings({
-  temp_min:+$("temp_min").value,temp_max:+$("temp_max").value,
-  humidity_min:+$("humidity_min").value,humidity_max:+$("humidity_max").value,
-  voc_max:+$("voc_max").value,nox_max:+$("nox_max").value,
-  pm1_max:+$("pm1_max").value,pm25_max:+$("pm25_max").value,pm4_max:+$("pm4_max").value,pm10_max:+$("pm10_max").value,
-  hysteresis_pct:+$("hysteresis_pct").value||0
-},"thMsg")}
+function saveThresholds(ev){
+  ev.preventDefault();
+  const body={};
+  TH_IDS.forEach(k=>{body[k]=+($(k).value)||0});
+  postSettings(body,"thMsg");
+}
+function resetThresholdDefaults(){
+  TH_IDS.forEach(k=>{ if($(k)) $(k).value=TH_DEFAULTS[k]; });
+  $("thMsg").textContent="Recommended defaults loaded. Click Save Thresholds to apply.";
+}
 function saveNet(ev){ev.preventDefault();postSettings({
   use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value
 },"netMsg")}
@@ -501,8 +559,10 @@ function uploadFw(){
   xhr.onerror=()=>{$("otaMsg").textContent="Upload failed"};
   const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
 }
+renderThresholdCards();
 loadStatus(); loadSettings(); loadHistory();
-setInterval(loadStatus,5000); setInterval(loadHistory,60000);
+setInterval(()=>{ if(!pauseBackgroundPoll()) loadStatus(); }, 5000);
+setInterval(()=>{ if(!pauseBackgroundPoll()) loadHistory(); }, 60000);
 </script>
 </body>
 </html>
@@ -528,7 +588,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.1.2</p>
+<p>Firmware v2.2.0</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
@@ -540,7 +600,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 <input type="password" name="password" id="pw" autocomplete="current-password">
 <button class="sec" type="button" id="pwToggle" onclick="togglePw()">Show</button>
 </div>
-<p class="hint">iOS tip: for Password Manager AutoFill, open http://192.168.4.1 in Safari.</p>
+<p class="hint">iOS tip: copy the Wi-Fi password from your password manager and paste it here (iOS blocks AutoFill on local http:// setup pages).</p>
 <div id="b" class="wait"></div>
 <button class="pri" type="submit">Save &amp; Connect</button>
 <p class="f"><a href="/?full=1">Open full WebUI</a></p>
