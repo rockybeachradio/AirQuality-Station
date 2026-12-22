@@ -284,8 +284,13 @@ static void handlePostSettings() {
     strncpy(s.wifi_ssid, tmp, sizeof(s.wifi_ssid) - 1);
   }
   if (!doc["wifi_password"].isNull()) {
-    copyJsonString(doc["wifi_password"], s.wifi_password, sizeof(s.wifi_password));
-    wifi_changed = true;
+    char tmp[kPassMax + 1];
+    copyJsonString(doc["wifi_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.wifi_password, tmp, sizeof(s.wifi_password) - 1);
+      s.wifi_password[sizeof(s.wifi_password) - 1] = '\0';
+      wifi_changed = true;
+    }
   }
   if (!doc["mqtt_enabled"].isNull()) {
     s.mqtt_enabled = doc["mqtt_enabled"].as<bool>();
@@ -300,7 +305,12 @@ static void handlePostSettings() {
     copyJsonString(doc["mqtt_user"], s.mqtt_user, sizeof(s.mqtt_user));
   }
   if (!doc["mqtt_password"].isNull()) {
-    copyJsonString(doc["mqtt_password"], s.mqtt_password, sizeof(s.mqtt_password));
+    char tmp[kMqttPassMax + 1];
+    copyJsonString(doc["mqtt_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.mqtt_password, tmp, sizeof(s.mqtt_password) - 1);
+      s.mqtt_password[sizeof(s.mqtt_password) - 1] = '\0';
+    }
   }
   if (!doc["webhook_enabled"].isNull()) {
     s.webhook_enabled = doc["webhook_enabled"].as<bool>();
@@ -409,8 +419,15 @@ static void handlePostSettings() {
   if (!doc["web_user"].isNull()) {
     copyJsonString(doc["web_user"], s.web_user, sizeof(s.web_user));
   }
-  if (!doc["web_password"].isNull()) {
-    copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
+  if (!doc["web_password_clear"].isNull() && doc["web_password_clear"].as<bool>()) {
+    s.web_password[0] = '\0';
+  } else if (!doc["web_password"].isNull()) {
+    char tmp[kPassMax + 1];
+    copyJsonString(doc["web_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.web_password, tmp, sizeof(s.web_password) - 1);
+      s.web_password[sizeof(s.web_password) - 1] = '\0';
+    }
   }
   if (!doc["ui_lang"].isNull()) {
     char prev[4];
@@ -525,6 +542,10 @@ static void handleOtaFinished() {
     epaperRequest(DisplayPage::Reboot, true);
     g_server.send(200, "text/plain", "OK, rebooting");
     delay(500);
+    // Keep NVS intact: disconnect STA without erasing credentials, then reboot.
+    WiFi.disconnect(false, false);
+    historyFlush();
+    delay(kOtaRebootSettleMs);
     ESP.restart();
   }
 }
@@ -660,7 +681,12 @@ static void handleConfigImport() {
     copyJsonString(doc["wifi_ssid"], s.wifi_ssid, sizeof(s.wifi_ssid));
   }
   if (!doc["wifi_password"].isNull()) {
-    copyJsonString(doc["wifi_password"], s.wifi_password, sizeof(s.wifi_password));
+    char tmp[kPassMax + 1];
+    copyJsonString(doc["wifi_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.wifi_password, tmp, sizeof(s.wifi_password) - 1);
+      s.wifi_password[sizeof(s.wifi_password) - 1] = '\0';
+    }
   }
   if (!doc["mqtt_enabled"].isNull()) {
     s.mqtt_enabled = doc["mqtt_enabled"].as<bool>();
@@ -675,7 +701,12 @@ static void handleConfigImport() {
     copyJsonString(doc["mqtt_user"], s.mqtt_user, sizeof(s.mqtt_user));
   }
   if (!doc["mqtt_password"].isNull()) {
-    copyJsonString(doc["mqtt_password"], s.mqtt_password, sizeof(s.mqtt_password));
+    char tmp[kMqttPassMax + 1];
+    copyJsonString(doc["mqtt_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.mqtt_password, tmp, sizeof(s.mqtt_password) - 1);
+      s.mqtt_password[sizeof(s.mqtt_password) - 1] = '\0';
+    }
   }
   if (!doc["webhook_enabled"].isNull()) {
     s.webhook_enabled = doc["webhook_enabled"].as<bool>();
@@ -720,8 +751,15 @@ static void handleConfigImport() {
   if (!doc["subnet"].isNull()) copyJsonString(doc["subnet"], s.subnet, sizeof(s.subnet));
   if (!doc["dns"].isNull()) copyJsonString(doc["dns"], s.dns, sizeof(s.dns));
   if (!doc["web_user"].isNull()) copyJsonString(doc["web_user"], s.web_user, sizeof(s.web_user));
-  if (!doc["web_password"].isNull()) {
-    copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
+  if (!doc["web_password_clear"].isNull() && doc["web_password_clear"].as<bool>()) {
+    s.web_password[0] = '\0';
+  } else if (!doc["web_password"].isNull()) {
+    char tmp[kPassMax + 1];
+    copyJsonString(doc["web_password"], tmp, sizeof(tmp));
+    if (tmp[0] != '\0') {
+      strncpy(s.web_password, tmp, sizeof(s.web_password) - 1);
+      s.web_password[sizeof(s.web_password) - 1] = '\0';
+    }
   }
   if (!doc["ui_lang"].isNull()) {
     copyJsonString(doc["ui_lang"], s.ui_lang, sizeof(s.ui_lang));

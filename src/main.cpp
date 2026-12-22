@@ -21,6 +21,8 @@ static uint32_t g_last_display = 0;
 static uint32_t g_info_until = 0;
 static uint32_t g_touch_high_since = 0;
 static bool g_touch_long_fired = false;
+static bool g_touch_armed = false;
+static uint32_t g_touch_idle_since = 0;
 
 static void setupWatchdog() {
   esp_task_wdt_config_t cfg = {
@@ -38,9 +40,36 @@ static void setupWatchdog() {
 enum class TouchEvent : uint8_t { None, ShortPress, LongPress };
 
 static TouchEvent touchEvent() {
-  bool high = digitalRead(kPinTouch) == (kTouchActiveHigh ? HIGH : LOW);
-  uint32_t now = millis();
-  if (high) {
+  AppState st = appStateSnapshot();
+  if (st.ota_in_progress) {
+    g_touch_high_since = 0;
+    g_touch_long_fired = false;
+    return TouchEvent::None;
+  }
+
+  const bool active = digitalRead(kPinTouch) == (kTouchActiveHigh ? HIGH : LOW);
+  const uint32_t now = millis();
+
+  // After boot or OTA restart GPIO3 can float or sit HIGH while the pad
+  // recalibrates. Ignore every active sample until the pin has been idle.
+  if (!g_touch_armed) {
+    if (!active) {
+      if (g_touch_idle_since == 0) {
+        g_touch_idle_since = now;
+      }
+      if ((now - g_touch_idle_since) >= kTouchArmMs) {
+        g_touch_armed = true;
+        Serial.println("Touch input armed");
+      }
+    } else {
+      g_touch_idle_since = 0;
+    }
+    g_touch_high_since = 0;
+    g_touch_long_fired = false;
+    return TouchEvent::None;
+  }
+
+  if (active) {
     if (g_touch_high_since == 0) {
       g_touch_high_since = now;
       g_touch_long_fired = false;
@@ -88,7 +117,7 @@ void setup() {
   delay(200);
   Serial.printf("\n%s %s\n", kFirmwareName, kFirmwareVersion);
 
-  pinMode(kPinTouch, INPUT);
+  pinMode(kPinTouch, kTouchActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   appStateInit();
   settingsInit();
   setupWatchdog();

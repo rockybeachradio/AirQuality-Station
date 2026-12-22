@@ -12,6 +12,7 @@
 #include "app_state.h"
 #include "config.h"
 #include "epaper.h"
+#include "history.h"
 #include "wifi_portal.h"
 
 static SemaphoreHandle_t g_mutex = nullptr;
@@ -290,6 +291,10 @@ static void runInstall() {
   appStateSetPage(DisplayPage::Reboot);
   epaperRequest(DisplayPage::Reboot, true);
   delay(800);
+  // Update writes only the inactive OTA app slot; NVS is left untouched.
+  WiFi.disconnect(false, false);
+  historyFlush();
+  delay(kOtaRebootSettleMs);
   ESP.restart();
 }
 

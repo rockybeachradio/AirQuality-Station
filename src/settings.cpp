@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include <Preferences.h>
+#include <nvs.h>
 #include <math.h>
 #include <string.h>
 
@@ -131,10 +132,33 @@ static void loadDefaults(Settings &s) {
   strncpy(s.temp_unit, "C", sizeof(s.temp_unit) - 1);
 }
 
+static void nvsLogSpace() {
+  nvs_stats_t stats{};
+  if (nvs_get_stats(kNvsNamespace, &stats) == ESP_OK) {
+    Serial.printf("NVS '%s': used=%u free=%u total=%u namespaces=%u\n", kNvsNamespace,
+                  (unsigned)stats.used_entries, (unsigned)stats.free_entries,
+                  (unsigned)stats.total_entries, (unsigned)stats.namespace_count);
+  } else if (nvs_get_stats(nullptr, &stats) == ESP_OK) {
+    Serial.printf("NVS: used=%u free=%u total=%u\n", (unsigned)stats.used_entries,
+                  (unsigned)stats.free_entries, (unsigned)stats.total_entries);
+  }
+}
+
+static void putStr(const char *key, const char *val) {
+  size_t n = g_prefs.putString(key, val ? val : "");
+  if (val && val[0] && n == 0) {
+    Serial.printf("NVS write failed for key '%s'\n", key);
+  }
+}
+
 void settingsInit() {
   g_mutex = xSemaphoreCreateMutex();
   loadDefaults(g_settings);
-  g_prefs.begin(kNvsNamespace, false);
+  if (!g_prefs.begin(kNvsNamespace, false)) {
+    Serial.println("NVS settings namespace open failed");
+  } else {
+    nvsLogSpace();
+  }
 
   g_prefs.getString("wifi_ssid", g_settings.wifi_ssid, sizeof(g_settings.wifi_ssid));
   g_prefs.getString("wifi_pass", g_settings.wifi_password, sizeof(g_settings.wifi_password));
@@ -204,15 +228,15 @@ void settingsSave(const Settings &in) {
   g_settings = s;
   xSemaphoreGive(g_mutex);
 
-  g_prefs.putString("wifi_ssid", s.wifi_ssid);
-  g_prefs.putString("wifi_pass", s.wifi_password);
+  putStr("wifi_ssid", s.wifi_ssid);
+  putStr("wifi_pass", s.wifi_password);
   g_prefs.putBool("mqtt_en", s.mqtt_enabled);
-  g_prefs.putString("mqtt_host", s.mqtt_host);
+  putStr("mqtt_host", s.mqtt_host);
   g_prefs.putUShort("mqtt_port", s.mqtt_port);
-  g_prefs.putString("mqtt_user", s.mqtt_user);
-  g_prefs.putString("mqtt_pass", s.mqtt_password);
+  putStr("mqtt_user", s.mqtt_user);
+  putStr("mqtt_pass", s.mqtt_password);
   g_prefs.putBool("wh_en", s.webhook_enabled);
-  g_prefs.putString("wh_url", s.webhook_url);
+  putStr("wh_url", s.webhook_url);
   g_prefs.putUShort("wh_int", s.webhook_interval_s);
   g_prefs.putFloat("temp_off", s.temp_offset_c);
   g_prefs.putUChar("full_every", s.full_refresh_every);
@@ -239,14 +263,14 @@ void settingsSave(const Settings &in) {
   g_prefs.putFloat("hyst_pct", s.hysteresis_pct);
   g_prefs.putBool("fan_auto_clean", s.fan_auto_clean);
   g_prefs.putBool("use_dhcp", s.use_dhcp);
-  g_prefs.putString("static_ip", s.static_ip);
-  g_prefs.putString("gateway", s.gateway);
-  g_prefs.putString("subnet", s.subnet);
-  g_prefs.putString("dns", s.dns);
-  g_prefs.putString("web_user", s.web_user);
-  g_prefs.putString("web_pass", s.web_password);
-  g_prefs.putString("ui_lang", s.ui_lang);
-  g_prefs.putString("temp_unit", s.temp_unit);
+  putStr("static_ip", s.static_ip);
+  putStr("gateway", s.gateway);
+  putStr("subnet", s.subnet);
+  putStr("dns", s.dns);
+  putStr("web_user", s.web_user);
+  putStr("web_pass", s.web_password);
+  putStr("ui_lang", s.ui_lang);
+  putStr("temp_unit", s.temp_unit);
 }
 
 bool settingsHasWifi() {

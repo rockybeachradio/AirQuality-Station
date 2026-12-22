@@ -795,7 +795,7 @@ function saveNet(ev){ev.preventDefault();postSettings({
 },"netMsg")}
 function saveAuth(ev){ev.preventDefault();
   const body={web_user:$("web_user").value};
-  if($("web_clear").checked) body.web_password="";
+  if($("web_clear").checked) body.web_password_clear=true;
   else if($("web_password").value) body.web_password=$("web_password").value;
   postSettings(body,"authMsg");
 }
@@ -965,7 +965,7 @@ async function pollScan(){for(let i=0;i<40;i++){await new Promise(r=>setTimeout(
 async function scan(re){$("sel").innerHTML="<option>Scanning…</option>";try{if(re){await fetch("/api/wifi/scan?rescan=1");fill(await pollScan());return}const n=await fetch("/api/wifi/scan").then(r=>r.json());fill(Array.isArray(n)?n:(n.networks||[]))}catch(e){$("sel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;$("m").style.display="block"}}
 function ban(c,t){const b=$("b");b.className="s "+c;b.innerHTML=t}
 async function poll(){for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,1000));const s=await fetch("/api/wifi/status").then(r=>r.json());if(s.state==="connecting"){ban("wait","Connecting to Wi-Fi…");continue}if(s.state==="connected"){const ip=s.ip||"";ban("ok",`Connected. LAN IP ${ip}<br>Open <a href="http://${ip}/" style="color:#dcfce7">http://${ip}/</a><br><a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);return}if(s.state==="failed"){ban("bad","Wi-Fi failed: "+(s.reason||"unknown error"));return}}ban("bad","Wi-Fi failed: Connection timeout")}
-async function save(ev){ev.preventDefault();const ssid=$("ssid").value.trim();if(!ssid){ban("bad","Enter an SSID first.");return}ban("wait","Saving and connecting…");const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({wifi_ssid:ssid,wifi_password:$("pw").value})});if(!r.ok){ban("bad","Save failed");return}poll()}
+async function save(ev){ev.preventDefault();const ssid=$("ssid").value.trim();if(!ssid){ban("bad","Enter an SSID first.");return}ban("wait","Saving and connecting…");const body={wifi_ssid:ssid};if($("pw").value) body.wifi_password=$("pw").value;const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok){ban("bad","Save failed");return}poll()}
 scan(0);
 </script></body></html>
 )HTML";

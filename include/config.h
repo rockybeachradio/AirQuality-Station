@@ -38,6 +38,7 @@ static constexpr int kPinTouch = 3;
 static constexpr bool kTouchActiveHigh = true;
 static constexpr uint32_t kTouchDebounceMs = 500;
 static constexpr uint32_t kTouchLongPressMs = 10000;
+static constexpr uint32_t kTouchArmMs = 1000;
 
 // -----------------------------------------------------------------------------
 // Timing
@@ -53,6 +54,9 @@ static constexpr uint32_t kWifiConnectTimeoutMs = 20000;
 static constexpr uint32_t kWifiTestTimeoutMs = 15000;
 static constexpr uint32_t kWifiApShutdownDelayMs = 6000;
 static constexpr uint32_t kWifiRetryMs = 30000;
+static constexpr uint8_t kWifiStaBootAttempts = 3;
+static constexpr uint32_t kWifiApStaRetryMs = 60000;
+static constexpr uint32_t kOtaRebootSettleMs = 150;
 static constexpr uint32_t kWatchdogTimeoutMs = 30000;
 static constexpr uint32_t kNtpSyncWaitMs = 8000;
 static constexpr uint32_t kOtaCheckAfterConnectMs = 30000;
