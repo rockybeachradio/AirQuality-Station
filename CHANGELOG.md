@@ -1,5 +1,13 @@
 # AirQuality Station – CHANGELOG
 
+## [2.2.1] (2026-12-22) – Thresholds tab layout and SSID pre-fill
+- **Thresholds tab layout:** The eight metric cards now sit in a responsive CSS grid (`repeat(auto-fit, minmax(280px, 1fr))`) with a header name plus unit badge and a read-only Optimal pill. Temperature, Humidity, and PM cards keep physical units (`°C`, `%`, `µg/m³`). VOC Index and NOx Index show the `1–500` scale badge instead of a redundant `Index` label. Temperature and Humidity use an aligned Min/Max matrix so Info and Warn each occupy one horizontal row; VOC, NOx, and PM cards use a Max-only matrix. Input IDs are unchanged, and every field keeps `font-size: 16px` so iOS Safari does not auto-zoom.
+- **Thresholds actions:** Hysteresis (%), Save Thresholds, Reset to Recommended Defaults, and the `#thMsg` status line sit together in a full-width action bar under the metric cards.
+- **Hysteresis info:** A circular `(i)` button next to the Hysteresis (%) label toggles an inline explanation of how hysteresis prevents alert flicker. The panel opens on tap or click, so it works on iPhone and desktop without a hover-only tooltip.
+- **Full WebUI SSID pre-fill:** In `INDEX_HTML` `fillSsidSel()`, an empty `#wifi_ssid` now copies the first scanned network into the username field (without calling `.focus()`), matching the captive portal so iOS does not see a blank username above the password field during AP setup.
+- **E-paper units:** PM1.0, PM2.5, PM4.0, and PM10 now show a compact `µg/m³` after the value (`µ` with descender, `g/m`, and a superscript `3`). VOC and NOx show compact `Idx` so the Sensirion 1–500 index is distinct from physical units. Temperature (`°C`) and humidity (`%`) stay unchanged. Unit placement still follows `getTextBounds` and stays left of the sparkline at `kGraphOriginX`, including inverted alert pills.
+- Firmware version is now `2.2.1`. WebFlasher images and `manifest.json` are updated accordingly.
+
 ## [2.2.0] (2026-12-22) – Info/Warn thresholds, complete WebUI units, and stable editing tabs
 - **Three-tab WebUI:** Navigation is now `AirQuality` | `Thresholds` | `Settings`. Threshold editing moved out of Settings into a dedicated Thresholds tab.
 - **Editing-tab stability:** Background `loadStatus()` and `loadHistory()` polling pause completely while either Thresholds or Settings is active, so timers no longer mutate those forms, steal focus, or jump the page. Returning to AirQuality immediately refreshes live values. `loadHistory()` still rebuilds cards only while AirQuality is visible.

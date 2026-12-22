@@ -162,6 +162,71 @@ static void drawDegreeC(int16_t x, int16_t baseline, uint16_t color) {
   g_display.print("C");
 }
 
+// Compact 5x7-style units: FreeSansBold9pt7b has no µ/³, and the sparkline
+// starts at kGraphOriginX. Default GFX font keeps PM/VOC/NOx labels inside
+// the 122 px value column even for inverted pills such as "125.4".
+static constexpr int16_t kUgPerM3Width = 31;
+static constexpr int16_t kIdxWidth = 18;
+
+static void drawMuGlyph(int16_t x, int16_t baseline, uint16_t color) {
+  g_display.drawFastVLine(x, baseline - 7, 11, color);      // left stem + descender
+  g_display.drawFastVLine(x + 1, baseline - 7, 11, color);
+  g_display.drawFastVLine(x + 4, baseline - 7, 8, color);   // right stem
+  g_display.drawFastVLine(x + 5, baseline - 7, 8, color);
+  g_display.drawFastHLine(x, baseline, 6, color);
+  g_display.drawPixel(x + 2, baseline - 1, color);
+  g_display.drawPixel(x + 3, baseline - 1, color);
+}
+
+static void drawSuperscript3(int16_t x, int16_t top, uint16_t color) {
+  g_display.drawFastHLine(x, top, 4, color);
+  g_display.drawPixel(x + 3, top + 1, color);
+  g_display.drawFastHLine(x + 1, top + 2, 3, color);
+  g_display.drawPixel(x + 3, top + 3, color);
+  g_display.drawFastHLine(x, top + 4, 4, color);
+}
+
+static void drawUgPerM3(int16_t x, int16_t baseline, uint16_t color) {
+  drawMuGlyph(x, baseline, color);
+  g_display.setFont(NULL);
+  g_display.setTextSize(1);
+  g_display.setTextColor(color);
+  g_display.setCursor(x + 7, baseline - 7);
+  g_display.print("g/m");
+  drawSuperscript3(x + 26, baseline - 12, color);
+  g_display.setFont(&FreeSansBold9pt7b);
+}
+
+static void drawIdx(int16_t x, int16_t baseline, uint16_t color) {
+  g_display.setFont(NULL);
+  g_display.setTextSize(1);
+  g_display.setTextColor(color);
+  g_display.setCursor(x, baseline - 7);
+  g_display.print("Idx");
+  g_display.setFont(&FreeSansBold9pt7b);
+}
+
+static int16_t unitWidth(const char *unit) {
+  if (!unit || !unit[0]) {
+    return 0;
+  }
+  if (unit[0] == 'C' && unit[1] == '\0') {
+    return 16;  // degree ring + C
+  }
+  if (strcmp(unit, "ugm3") == 0) {
+    return kUgPerM3Width;
+  }
+  if (strcmp(unit, "Idx") == 0) {
+    return kIdxWidth;
+  }
+  int16_t x1 = 0;
+  int16_t y1 = 0;
+  uint16_t tw = 0;
+  uint16_t th = 0;
+  g_display.getTextBounds(unit, 0, 0, &x1, &y1, &tw, &th);
+  return (int16_t)tw;
+}
+
 static void drawMetricRow(int16_t y, const char *label, float value, int decimals, const char *unit,
                           uint8_t channel, bool alert) {
   char val[16];
@@ -190,9 +255,23 @@ static void drawMetricRow(int16_t y, const char *label, float value, int decimal
 
   if (unit && unit[0]) {
     // Keep 6 px after the value, and clear the alert pill's 4 px right padding.
-    int16_t unit_x = x1 + (int16_t)tw + (invert ? 10 : 6);
+    int16_t gap = invert ? 10 : 6;
+    int16_t unit_x = x1 + (int16_t)tw + gap;
+    const int16_t uw = unitWidth(unit);
+    const int16_t max_right = kGraphOriginX - 3;
+    if (unit_x + uw > max_right) {
+      unit_x = max_right - uw;
+      const int16_t min_x = x1 + (int16_t)tw + (invert ? 6 : 3);
+      if (unit_x < min_x) {
+        unit_x = min_x;
+      }
+    }
     if (unit[0] == 'C' && unit[1] == '\0') {
       drawDegreeC(unit_x, baseline, GxEPD_BLACK);
+    } else if (strcmp(unit, "ugm3") == 0) {
+      drawUgPerM3(unit_x, baseline, GxEPD_BLACK);
+    } else if (strcmp(unit, "Idx") == 0) {
+      drawIdx(unit_x, baseline, GxEPD_BLACK);
     } else {
       g_display.setCursor(unit_x, baseline);
       g_display.print(unit);
@@ -235,12 +314,12 @@ static void renderDashboard(const AppState &st) {
   const int16_t row_h = 33;
   drawMetricRow(row0 + 0 * row_h, "Temp", r.temperature, 1, "C", 5, alerts.temp);
   drawMetricRow(row0 + 1 * row_h, "RH", r.humidity, 0, "%", 4, alerts.humidity);
-  drawMetricRow(row0 + 2 * row_h, "VOC", r.voc, 0, "", 6, alerts.voc);
-  drawMetricRow(row0 + 3 * row_h, "NOx", r.nox, 0, "", 7, alerts.nox);
-  drawMetricRow(row0 + 4 * row_h, "PM1.0", r.pm1, 1, "", 0, alerts.pm1);
-  drawMetricRow(row0 + 5 * row_h, "PM2.5", r.pm25, 1, "", 1, alerts.pm25);
-  drawMetricRow(row0 + 6 * row_h, "PM4.0", r.pm4, 1, "", 2, alerts.pm4);
-  drawMetricRow(row0 + 7 * row_h, "PM10", r.pm10, 1, "", 3, alerts.pm10);
+  drawMetricRow(row0 + 2 * row_h, "VOC", r.voc, 0, "Idx", 6, alerts.voc);
+  drawMetricRow(row0 + 3 * row_h, "NOx", r.nox, 0, "Idx", 7, alerts.nox);
+  drawMetricRow(row0 + 4 * row_h, "PM1.0", r.pm1, 1, "ugm3", 0, alerts.pm1);
+  drawMetricRow(row0 + 5 * row_h, "PM2.5", r.pm25, 1, "ugm3", 1, alerts.pm25);
+  drawMetricRow(row0 + 6 * row_h, "PM4.0", r.pm4, 1, "ugm3", 2, alerts.pm4);
+  drawMetricRow(row0 + 7 * row_h, "PM10", r.pm10, 1, "ugm3", 3, alerts.pm10);
 }
 
 static void renderInfo(const AppState &st) {

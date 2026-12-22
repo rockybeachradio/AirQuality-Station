@@ -46,17 +46,44 @@ button.sec{background:#1d2b44}
 .bar>i{display:block;height:100%;width:0;background:var(--acc)}
 .fwver{font-size:1.15rem;font-weight:800;margin:0 0 12px}
 small{color:var(--mut)}
-.opt{color:var(--mut);font-size:.82rem;margin:0 0 8px}
 .scale{color:var(--mut);font-size:.75rem;min-height:1.1em;margin-top:-2px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
 .legend i{display:inline-block;width:18px;border-top:2px dashed;margin-right:6px;vertical-align:middle}
 .legend .info-line{border-color:#f59e0b}.legend .warn-line{border-color:#ef4444}
+.thgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.thcard{min-width:0}
+.thhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
+.thhead h2{margin:0;font-size:1rem}
+.unitbadge{font-size:.72rem;padding:3px 8px;border-radius:999px;background:#1d2b44;color:#93c5fd;font-weight:700;white-space:nowrap}
+.optpill{display:inline-block;color:var(--mut);font-size:.78rem;background:#0e1728;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:0 0 12px}
+.thmx{display:grid;gap:8px 10px;align-items:center;min-width:0}
+.thmx.mm{grid-template-columns:56px 1fr 1fr}
+.thmx.mx{grid-template-columns:56px 1fr}
+.thcol{color:var(--mut);font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:center}
+.thlvl{display:inline-flex;align-items:center;justify-content:center;height:32px;border-radius:8px;font-size:.72rem;font-weight:800;letter-spacing:.02em}
+.thlvl.th-info{background:rgba(251,191,36,.16);color:#fbbf24;border:1px solid rgba(251,191,36,.38)}
+.thlvl.th-warn{background:rgba(248,113,113,.16);color:#f87171;border:1px solid rgba(248,113,113,.38)}
+.thmx input{width:100%;min-width:0;padding:8px 6px;text-align:center;font-size:16px}
+.thbar{margin-top:12px}
+.thact{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.thact .hyst{flex:1 1 160px;min-width:140px}
+.thact .hyst label{margin-top:0}
+.hystlbl{display:flex;align-items:center;gap:6px;margin:.45rem 0 .15rem}
+.hystlbl label{margin:0}
+.infobtn{width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:#1d2b44;color:#93c5fd;font-size:16px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+.infobtn[aria-expanded="true"]{background:#1e3a5f;border-color:#3b82f6;color:#dbeafe}
+.hystinfo{display:none;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#0e1728;border:1px solid var(--line);color:var(--mut);font-size:.8rem;line-height:1.45}
+.hystinfo.show{display:block}
+.thact button.btn{width:auto;flex:1 1 180px;margin-top:0}
+.thact #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
 @media(max-width:640px){
   .row{grid-template-columns:1fr}
   .top{flex-direction:column;align-items:stretch}
   .pills{width:100%}
   #wifiPill{flex:1 1 100%;text-align:center;font-size:.92rem}
   nav button{padding:10px 6px;font-size:.9rem}
+  .thact{flex-direction:column;align-items:stretch}
+  .thact .hyst,.thact button.btn{width:100%;flex:1 1 auto}
 }
 </style>
 </head>
@@ -85,14 +112,21 @@ small{color:var(--mut)}
   <section id="th" class="tab">
     <p class="legend"><span><i class="info-line"></i>Info</span><span><i class="warn-line"></i>Warn (e-paper alerts)</span></p>
     <form id="thForm" onsubmit="saveThresholds(event)">
-      <div class="grid" id="thCards"></div>
-      <div class="card" style="margin-top:12px">
-        <h2>Hysteresis</h2>
-        <label>Hysteresis (%)</label>
-        <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
-        <button class="btn" type="submit">Save Thresholds</button>
-        <button class="btn sec" type="button" onclick="resetThresholdDefaults()">Reset to Recommended Defaults</button>
-        <small id="thMsg"></small>
+      <div class="thgrid" id="thCards"></div>
+      <div class="card thbar">
+        <div class="thact">
+          <div class="hyst">
+            <div class="hystlbl">
+              <label for="hysteresis_pct">Hysteresis (%)</label>
+              <button type="button" class="infobtn" id="hystInfoBtn" aria-label="What is Hysteresis?" aria-expanded="false" aria-controls="hystInfo" onclick="toggleHystInfo()">i</button>
+            </div>
+            <div class="hystinfo" id="hystInfo" role="note">Prevents alerts from flickering on and off when a reading hovers right at a threshold. Once an alert triggers, the value must move back inside the safe range by this percentage (e.g. 2%) before the alert clears.</div>
+            <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
+          </div>
+          <button class="btn" type="submit">Save Thresholds</button>
+          <button class="btn sec" type="button" onclick="resetThresholdDefaults()">Reset to Recommended Defaults</button>
+          <small id="thMsg"></small>
+        </div>
       </div>
     </form>
   </section>
@@ -319,17 +353,22 @@ function renderCards(){
 function renderThresholdCards(){
   $("thCards").innerHTML=METRICS.map(m=>{
     const step=m.d? "0.1":"1";
-    const unit=m.u;
-    const info=m.ilo
-      ? `<div class="row"><div><label>Info min ${unit}</label><input id="${m.ilo}" type="number" step="${step}"></div><div><label>Info max ${unit}</label><input id="${m.ihi}" type="number" step="${step}"></div></div>`
-      : `<label>Info max ${unit}</label><input id="${m.ihi}" type="number" step="${step}">`;
-    const warn=m.lo
-      ? `<div class="row"><div><label>Warn min ${unit}</label><input id="${m.lo}" type="number" step="${step}"></div><div><label>Warn max ${unit}</label><input id="${m.hi}" type="number" step="${step}"></div></div>`
-      : `<label>Warn max ${unit}</label><input id="${m.hi}" type="number" step="${step}">`;
-    return `<div class="card"><h2>${m.t} <small>${unit}</small></h2>
-      <p class="opt">Optimal (recommended): ${m.opt}</p>
-      ${m.scale?`<p class="scale">Scale ${m.scale}</p>`:""}
-      ${info}${warn}</div>`;
+    const dual=!!m.ilo;
+    const head=dual
+      ? `<span></span><span class="thcol">Min</span><span class="thcol">Max</span>`
+      : `<span></span><span class="thcol">Max</span>`;
+    const info=dual
+      ? `<span class="thlvl th-info">Info</span><input id="${m.ilo}" type="number" step="${step}" aria-label="${m.t} Info min"><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`
+      : `<span class="thlvl th-info">Info</span><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`;
+    const warn=dual
+      ? `<span class="thlvl th-warn">Warn</span><input id="${m.lo}" type="number" step="${step}" aria-label="${m.t} Warn min"><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`
+      : `<span class="thlvl th-warn">Warn</span><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`;
+    const badge=m.scale||m.u;
+    return `<div class="card thcard">
+      <div class="thhead"><h2>${m.l}</h2><span class="unitbadge">${badge}</span></div>
+      <p class="optpill">Optimal: ${m.opt}</p>
+      <div class="thmx ${dual?"mm":"mx"}">${head}${info}${warn}</div>
+    </div>`;
   }).join("");
 }
 function setVal(id,val){const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;}
@@ -446,6 +485,13 @@ function resetThresholdDefaults(){
   TH_IDS.forEach(k=>{ if($(k)) $(k).value=TH_DEFAULTS[k]; });
   $("thMsg").textContent="Recommended defaults loaded. Click Save Thresholds to apply.";
 }
+function toggleHystInfo(){
+  const box=$("hystInfo"), btn=$("hystInfoBtn");
+  if(!box||!btn) return;
+  const open=!box.classList.contains("show");
+  box.classList.toggle("show", open);
+  btn.setAttribute("aria-expanded", open?"true":"false");
+}
 function saveNet(ev){ev.preventDefault();postSettings({
   use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value
 },"netMsg")}
@@ -494,6 +540,10 @@ function fillSsidSel(nets){
   $("ssidSel").innerHTML=html;
   if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
   else if(cur){$("ssidSel").value="__manual__";$("manualWrap").style.display="block";}
+  else if($("ssidSel").options.length && $("ssidSel").options[0].value!=="__manual__"){
+    $("ssidSel").selectedIndex=0;
+    $("wifi_ssid").value=$("ssidSel").options[0].value;
+  }
 }
 async function pollScan(){
   for(let i=0;i<40;i++){
@@ -588,7 +638,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.2.0</p>
+<p>Firmware v2.2.1</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
