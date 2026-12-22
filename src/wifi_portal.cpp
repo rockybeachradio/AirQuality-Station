@@ -27,6 +27,16 @@ static uint32_t g_ap_shutdown_at = 0;
 static bool g_keep_ap_on_fail = false;
 static wl_status_t g_last_sta_status = WL_IDLE_STATUS;
 
+struct ScanNet {
+  char ssid[kSsidMax + 1];
+  int32_t rssi;
+  bool secure;
+};
+
+static char g_scan_cache[2048] = "[]";
+static ScanNet g_scan_nets[kWifiScanMax];
+static bool g_scanning = false;
+
 static void fillMac() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
@@ -63,7 +73,113 @@ void wifiApplyNetworkConfig() {
   WiFi.config(ip, gw, mask, dns);
 }
 
+static size_t jsonEscapeAppend(char *dst, size_t dst_len, size_t used, const char *src);
+
+static void buildScanCache(int n) {
+  uint8_t count = 0;
+  if (n < 0) {
+    n = 0;
+  }
+
+  for (int i = 0; i < n; i++) {
+    String ssid = WiFi.SSID(i);
+    if (ssid.length() == 0) {
+      continue;
+    }
+    int32_t rssi = WiFi.RSSI(i);
+    bool secure = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+    int found = -1;
+    for (uint8_t j = 0; j < count; j++) {
+      if (strncmp(g_scan_nets[j].ssid, ssid.c_str(), kSsidMax) == 0) {
+        found = (int)j;
+        break;
+      }
+    }
+    if (found >= 0) {
+      if (rssi > g_scan_nets[found].rssi) {
+        g_scan_nets[found].rssi = rssi;
+        g_scan_nets[found].secure = secure;
+      }
+      continue;
+    }
+    if (count >= kWifiScanMax) {
+      continue;
+    }
+    strncpy(g_scan_nets[count].ssid, ssid.c_str(), kSsidMax);
+    g_scan_nets[count].ssid[kSsidMax] = '\0';
+    g_scan_nets[count].rssi = rssi;
+    g_scan_nets[count].secure = secure;
+    count++;
+  }
+
+  for (uint8_t i = 0; i < count; i++) {
+    for (uint8_t j = (uint8_t)(i + 1); j < count; j++) {
+      if (g_scan_nets[j].rssi > g_scan_nets[i].rssi) {
+        ScanNet tmp = g_scan_nets[i];
+        g_scan_nets[i] = g_scan_nets[j];
+        g_scan_nets[j] = tmp;
+      }
+    }
+  }
+
+  size_t used = 0;
+  g_scan_cache[used++] = '[';
+  g_scan_cache[used] = '\0';
+  for (uint8_t i = 0; i < count; i++) {
+    if (used + 48 >= sizeof(g_scan_cache)) {
+      break;
+    }
+    if (i) {
+      g_scan_cache[used++] = ',';
+    }
+    used += (size_t)snprintf(g_scan_cache + used, sizeof(g_scan_cache) - used, "{\"ssid\":\"");
+    used = jsonEscapeAppend(g_scan_cache, sizeof(g_scan_cache), used, g_scan_nets[i].ssid);
+    used += (size_t)snprintf(g_scan_cache + used, sizeof(g_scan_cache) - used,
+                             "\",\"rssi\":%d,\"secure\":%s}", (int)g_scan_nets[i].rssi,
+                             g_scan_nets[i].secure ? "true" : "false");
+  }
+  if (used + 2 < sizeof(g_scan_cache)) {
+    g_scan_cache[used++] = ']';
+    g_scan_cache[used] = '\0';
+  } else {
+    strncpy(g_scan_cache, "[]", sizeof(g_scan_cache) - 1);
+    g_scan_cache[sizeof(g_scan_cache) - 1] = '\0';
+  }
+}
+
+static void precacheWifiScan() {
+  Serial.println("Pre-caching Wi-Fi scan before AP start");
+  WiFi.mode(WIFI_STA);
+  delay(50);
+  int n = WiFi.scanNetworks(false, false);
+  buildScanCache(n);
+  WiFi.scanDelete();
+  g_scanning = false;
+}
+
+static void wifiScanPoll() {
+  if (!g_scanning) {
+    return;
+  }
+  int16_t n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING) {
+    return;
+  }
+  if (n >= 0) {
+    buildScanCache(n);
+  }
+  WiFi.scanDelete();
+  g_scanning = false;
+}
+
 static void startAp() {
+  if (g_scanning) {
+    WiFi.scanDelete();
+    g_scanning = false;
+  }
+  if (!g_ap_mode) {
+    precacheWifiScan();
+  }
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(kApSsid);
   delay(100);
@@ -130,6 +246,9 @@ static void onStaConnected() {
   }
   wifiStartNtp();
   Serial.printf("WiFi connected, IP %s\n", ip);
+  if (!g_scanning && strcmp(g_scan_cache, "[]") == 0) {
+    wifiScanRequestRescan();
+  }
 }
 
 static void finishApAfterSuccess() {
@@ -204,6 +323,8 @@ void wifiBegin() {
 }
 
 void wifiLoop() {
+  wifiScanPoll();
+
   if (g_ap_mode) {
     g_dns.processNextRequest();
   }
@@ -458,85 +579,54 @@ static size_t jsonEscapeAppend(char *dst, size_t dst_len, size_t used, const cha
   return used;
 }
 
+const char *wifiScanCache() { return g_scan_cache; }
+
+bool wifiScanBusy() { return g_scanning; }
+
+void wifiScanRequestRescan() {
+  if (g_scanning) {
+    return;
+  }
+  wifi_mode_t mode = WiFi.getMode();
+  if (mode == WIFI_AP || mode == WIFI_OFF) {
+    WiFi.mode(WIFI_AP_STA);
+  }
+  int16_t started = WiFi.scanNetworks(true, false, false, 120);
+  if (started == WIFI_SCAN_FAILED) {
+    g_scanning = false;
+    Serial.println("Async Wi-Fi scan failed to start");
+    return;
+  }
+  g_scanning = true;
+  if (started >= 0) {
+    buildScanCache(started);
+    WiFi.scanDelete();
+    g_scanning = false;
+  }
+}
+
+int wifiScanStatusJson(char *buf, size_t len) {
+  if (!buf || len < 32) {
+    return 0;
+  }
+  int n = snprintf(buf, len, "{\"scanning\":%s,\"networks\":%s}", g_scanning ? "true" : "false",
+                   g_scan_cache);
+  if (n < 0) {
+    buf[0] = '\0';
+    return 0;
+  }
+  if ((size_t)n >= len) {
+    buf[len - 1] = '\0';
+    return (int)(len - 1);
+  }
+  return n;
+}
+
 int wifiScanJson(char *buf, size_t len) {
   if (!buf || len < 4) {
     return 0;
   }
-
-  wifi_mode_t prev = WiFi.getMode();
-  if (prev == WIFI_AP) {
-    WiFi.mode(WIFI_AP_STA);
-  }
-
-  int n = WiFi.scanNetworks(false, false);
-  struct ScanNet {
-    char ssid[kSsidMax + 1];
-    int32_t rssi;
-    bool secure;
-  };
-  ScanNet nets[kWifiScanMax];
-  uint8_t count = 0;
-
-  for (int i = 0; i < n; i++) {
-    String ssid = WiFi.SSID(i);
-    if (ssid.length() == 0) {
-      continue;
-    }
-    int32_t rssi = WiFi.RSSI(i);
-    bool secure = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
-    int found = -1;
-    for (uint8_t j = 0; j < count; j++) {
-      if (strncmp(nets[j].ssid, ssid.c_str(), kSsidMax) == 0) {
-        found = (int)j;
-        break;
-      }
-    }
-    if (found >= 0) {
-      if (rssi > nets[found].rssi) {
-        nets[found].rssi = rssi;
-        nets[found].secure = secure;
-      }
-      continue;
-    }
-    if (count >= kWifiScanMax) {
-      continue;
-    }
-    strncpy(nets[count].ssid, ssid.c_str(), kSsidMax);
-    nets[count].ssid[kSsidMax] = '\0';
-    nets[count].rssi = rssi;
-    nets[count].secure = secure;
-    count++;
-  }
-  WiFi.scanDelete();
-
-  for (uint8_t i = 0; i < count; i++) {
-    for (uint8_t j = (uint8_t)(i + 1); j < count; j++) {
-      if (nets[j].rssi > nets[i].rssi) {
-        ScanNet tmp = nets[i];
-        nets[i] = nets[j];
-        nets[j] = tmp;
-      }
-    }
-  }
-
-  size_t used = 0;
-  buf[used++] = '[';
-  buf[used] = '\0';
-  for (uint8_t i = 0; i < count; i++) {
-    if (used + 48 >= len) {
-      break;
-    }
-    if (i) {
-      buf[used++] = ',';
-    }
-    used += (size_t)snprintf(buf + used, len - used, "{\"ssid\":\"");
-    used = jsonEscapeAppend(buf, len, used, nets[i].ssid);
-    used += (size_t)snprintf(buf + used, len - used, "\",\"rssi\":%d,\"secure\":%s}", (int)nets[i].rssi,
-                             nets[i].secure ? "true" : "false");
-  }
-  if (used + 2 < len) {
-    buf[used++] = ']';
-    buf[used] = '\0';
-  }
-  return (int)used;
+  strncpy(buf, g_scan_cache, len - 1);
+  buf[len - 1] = '\0';
+  return (int)strlen(buf);
 }

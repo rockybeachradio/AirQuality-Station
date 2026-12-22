@@ -101,7 +101,7 @@ small{color:var(--mut)}
         <h2>Wi-Fi Settings</h2>
         <label>Network</label>
         <select id="ssidSel" onchange="onSsidSel()"></select>
-        <button class="btn sec" type="button" onclick="scanWifi()">Rescan</button>
+        <button class="btn sec" type="button" onclick="scanWifi(true)">Rescan</button>
         <div id="manualWrap" style="display:none">
           <label>Manual SSID</label>
         </div>
@@ -231,6 +231,7 @@ function showTab(id){
   $("set").classList.toggle("act",id==="set");
   $("tabAq").classList.toggle("act",id==="aq");
   $("tabSet").classList.toggle("act",id==="set");
+  if(id==="set") scanWifi(false);
 }
 function alertFor(m,v){
   if(status.alerts && typeof status.alerts[m.k==="temperature"?"temp":m.k]==="boolean"){
@@ -240,7 +241,7 @@ function alertFor(m,v){
   if(v===null||v===undefined||Number.isNaN(v)) return false;
   const th=status.thresholds||settings;
   if(m.lo && v<th[m.lo]) return true;
-  if(m.hi && v<th[m.hi]) return true;
+  if(m.hi && v>th[m.hi]) return true;
   return false;
 }
 function seriesOf(key){return history.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
@@ -419,16 +420,36 @@ function onSsidSel(){
   else {$("manualWrap").style.display="none"; if(v) $("wifi_ssid").value=v;}
 }
 function rssiBars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
-async function scanWifi(){
+function fillSsidSel(nets){
+  const cur=$("wifi_ssid").value;
+  let html=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid}  ${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
+  html+=`<option value="__manual__">Manual SSID...</option>`;
+  $("ssidSel").innerHTML=html;
+  if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
+  else if(cur){$("ssidSel").value="__manual__";$("manualWrap").style.display="block";}
+}
+async function pollScan(){
+  for(let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,400));
+    const s=await fetch("/api/wifi/scan?status=1").then(r=>r.json());
+    if(!s.scanning) return s.networks||[];
+  }
+  const last=await fetch("/api/wifi/scan?status=1").then(r=>r.json());
+  return last.networks||[];
+}
+async function scanWifi(rescan){
   $("ssidSel").innerHTML="<option>Scanning…</option>";
   try{
+    if(rescan){
+      await fetch("/api/wifi/scan?rescan=1");
+      fillSsidSel(await pollScan());
+      return;
+    }
     const nets=await fetch("/api/wifi/scan").then(r=>r.json());
-    const cur=$("wifi_ssid").value;
-    let html=nets.map(n=>`<option value="${n.ssid.replace(/"/g,"&quot;")}">${n.ssid}  ${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
-    html+=`<option value="__manual__">Manual SSID...</option>`;
-    $("ssidSel").innerHTML=html||`<option value="__manual__">Manual SSID...</option>`;
-    if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
-    else if(cur){$("ssidSel").value="__manual__";$("manualWrap").style.display="block";}
+    const list=Array.isArray(nets)?nets:(nets.networks||[]);
+    if(list.length){fillSsidSel(list); return;}
+    await fetch("/api/wifi/scan?rescan=1");
+    fillSsidSel(await pollScan());
   }catch(e){$("ssidSel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;}
 }
 function setBanner(cls,text){
@@ -471,9 +492,54 @@ function uploadFw(){
   xhr.onerror=()=>{$("otaMsg").textContent="Upload failed"};
   const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
 }
-loadStatus(); loadSettings(); loadHistory(); scanWifi();
+loadStatus(); loadSettings(); loadHistory();
 setInterval(loadStatus,5000); setInterval(loadHistory,60000);
 </script>
 </body>
 </html>
+)HTML";
+
+static const char PORTAL_HTML[] PROGMEM = R"HTML(
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-store"/>
+<title>AirQuality Station — Wi-Fi Setup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+form{width:100%;max-width:420px;background:#152033;border:1px solid #24344d;border-radius:16px;padding:18px}
+h1{margin:0 0 4px;font-size:1.1rem}p{color:#93a4bd;font-size:.82rem;margin:0 0 12px}
+label{display:block;margin:.5rem 0 .12rem;color:#93a4bd;font-size:.82rem}
+input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #24344d;background:#0e1728;color:#e8eef8}
+button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#3b82f6}.sec{background:#1d2b44}
+#b{display:none;margin:10px 0;padding:10px;border-radius:10px;font-weight:600}#b.s{display:block}
+.ok{background:#14532d;color:#dcfce7}.bad{background:#7f1d1d;color:#fee2e2}.wait{background:#1e3a5f;color:#dbeafe}
+.f{margin:12px 0 0;text-align:center}.f a{color:#93a4bd;font-size:.8rem}#m{display:none}
+</style></head><body>
+<form onsubmit="save(event)">
+<h1>AirQuality Station — Wi-Fi Setup</h1>
+<p>Firmware v2.1.1</p>
+<label>Network</label>
+<select id="sel" onchange="pick()"></select>
+<button class="sec" type="button" onclick="scan(1)">Rescan</button>
+<div id="m"><label>Manual SSID</label></div>
+<label>SSID / Username</label>
+<input type="text" name="username" id="ssid" autocomplete="username" autocapitalize="off" spellcheck="false">
+<label>Password</label>
+<input type="password" name="password" id="pw" autocomplete="current-password">
+<div id="b" class="wait"></div>
+<button class="pri" type="submit">Save &amp; Connect</button>
+<p class="f"><a href="/?full=1">Open full WebUI</a></p>
+</form>
+<script>
+const $=i=>document.getElementById(i);
+function bars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
+function pick(){const v=$("sel").value;if(v==="__manual__"){$("m").style.display="block";$("ssid").focus()}else{$("m").style.display="none";if(v)$("ssid").value=v}}
+function fill(nets){const cur=$("ssid").value;let h=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid} ${bars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");h+=`<option value="__manual__">Manual SSID...</option>`;$("sel").innerHTML=h;if(cur&&[...$("sel").options].some(o=>o.value===cur))$("sel").value=cur;else if(!cur&&$("sel").options.length){$("sel").selectedIndex=0;pick()}}
+async function pollScan(){for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,400));const s=await fetch("/api/wifi/scan?status=1").then(r=>r.json());if(!s.scanning)return s.networks||[]}return[]}
+async function scan(re){$("sel").innerHTML="<option>Scanning…</option>";try{if(re){await fetch("/api/wifi/scan?rescan=1");fill(await pollScan());return}const n=await fetch("/api/wifi/scan").then(r=>r.json());fill(Array.isArray(n)?n:(n.networks||[]))}catch(e){$("sel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;$("m").style.display="block"}}
+function ban(c,t){const b=$("b");b.className="s "+c;b.innerHTML=t}
+async function poll(){for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,1000));const s=await fetch("/api/wifi/status").then(r=>r.json());if(s.state==="connecting"){ban("wait","Connecting to Wi-Fi…");continue}if(s.state==="connected"){const ip=s.ip||"";ban("ok",`Connected. LAN IP ${ip}<br>Open <a href="http://${ip}/" style="color:#dcfce7">http://${ip}/</a><br><a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);return}if(s.state==="failed"){ban("bad","Wi-Fi failed: "+(s.reason||"unknown error"));return}}ban("bad","Wi-Fi failed: Connection timeout")}
+async function save(ev){ev.preventDefault();const ssid=$("ssid").value.trim();if(!ssid){ban("bad","Enter an SSID first.");return}ban("wait","Saving and connecting…");const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({wifi_ssid:ssid,wifi_password:$("pw").value})});if(!r.ok){ban("bad","Save failed");return}poll()}
+scan(0);
+</script></body></html>
 )HTML";

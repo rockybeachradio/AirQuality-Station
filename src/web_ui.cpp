@@ -67,14 +67,29 @@ static size_t jsonEscape(char *dst, size_t dst_len, const char *src) {
   return used;
 }
 
+static void sendNoStore() {
+  g_server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  g_server.sendHeader("Pragma", "no-cache");
+}
+
 static void handleRoot() {
   if (!requireAuth()) {
     return;
+  }
+  const bool want_full = g_server.hasArg("full") && g_server.arg("full") == "1";
+  if (wifiIsApMode() && !want_full) {
+    sendNoStore();
+    g_server.send_P(200, "text/html", PORTAL_HTML);
+    return;
+  }
+  if (wifiIsApMode()) {
+    sendNoStore();
   }
   g_server.send_P(200, "text/html", INDEX_HTML);
 }
 
 static void handleCaptive() {
+  sendNoStore();
   g_server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
   g_server.send(302, "text/plain", "");
 }
@@ -90,13 +105,13 @@ static void handleStatus() {
   jsonEscape(mac, sizeof(mac), st.mac);
   OtaStatus ota = otaStatusSnapshot();
   AlertFlags alerts = alertsSnapshot();
-  char latest[48];
-  char dl[520];
-  char ota_err[200];
+  static char latest[48];
+  static char dl[520];
+  static char ota_err[200];
   jsonEscape(latest, sizeof(latest), ota.latest_version);
   jsonEscape(dl, sizeof(dl), ota.download_url);
   jsonEscape(ota_err, sizeof(ota_err), ota.error);
-  char json[kJsonStatusBytes];
+  static char json[kJsonStatusBytes];
   snprintf(json, sizeof(json),
            "{\"device\":\"%s\",\"firmware\":\"%s\",\"valid\":%s,"
            "\"pm1\":%.1f,\"pm25\":%.1f,\"pm4\":%.1f,\"pm10\":%.1f,"
@@ -357,9 +372,18 @@ static void handleWifiScan() {
   if (!requireAuth()) {
     return;
   }
-  char json[2048];
-  wifiScanJson(json, sizeof(json));
-  sendJson(200, json);
+  const bool want_status = g_server.hasArg("status") && g_server.arg("status") != "0";
+  const bool want_rescan = g_server.hasArg("rescan") && g_server.arg("rescan") != "0";
+  if (want_rescan) {
+    wifiScanRequestRescan();
+  }
+  if (want_status || want_rescan) {
+    static char json[2304];
+    wifiScanStatusJson(json, sizeof(json));
+    sendJson(200, json);
+    return;
+  }
+  sendJson(200, wifiScanCache());
 }
 
 static void sendOtaStatusJson(int code) {

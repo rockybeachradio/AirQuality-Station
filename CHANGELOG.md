@@ -1,5 +1,13 @@
 # AirQuality Station – CHANGELOG
 
+## v2.1.1 (2026-12-22) – iPhone AP stability and lightweight Wi-Fi setup portal
+- **iPhone captive-portal disconnect fix:** `GET /api/wifi/scan` no longer runs a blocking `WiFi.scanNetworks()` inside the WebServer handler. Before `AirQuality-Station` starts, the firmware briefly uses `WIFI_STA`, caches a deduplicated RSSI-sorted scan in `g_scan_cache[2048]`, then brings up AP+STA. Default scan requests return that cache immediately with no radio channel hopping.
+- **Non-blocking rescan:** `GET /api/wifi/scan?rescan=1` starts `WiFi.scanNetworks(true, false, false, 120)` so SoftAP stays alive. Clients poll `GET /api/wifi/scan?status=1` for `{"scanning":bool,"networks":[...]}` until the async scan finishes.
+- **Dedicated Wi-Fi setup page:** In AP / captive-portal mode, `GET /` and `GET /hotspot-detect.html` serve a compact `PORTAL_HTML` Wi-Fi-only page (SSID dropdown, Rescan, Vaultwarden/iOS-friendly username/password fields, Save & Connect, success/failure banners). Captive responses send `Cache-Control: no-store`. The full two-tab WebUI remains available at `/?full=1` and is still the default page on LAN.
+- **loopTask stack safety:** `handleStatus()` JSON/OTA buffers and the Wi-Fi scan cache / `ScanNet` array are now `static`, keeping large allocations off the 8 KB loop stack.
+- **WebUI fixes:** High-threshold alerts now trigger when `v > th[m.hi]`. The full WebUI no longer calls `scanWifi()` on page load; it scans only when the Settings tab is opened or Rescan is clicked.
+- Firmware version is now `2.1.1`. WebFlasher images and `manifest.json` are updated accordingly.
+
 ## v2.1.0 (2026-12-22) – Captive portal feedback, e-paper alerts, graphical WebUI
 - **Wi-Fi setup:** `GET /api/wifi/scan` returns deduplicated 2.4 GHz networks sorted by RSSI. Captive portal and Settings use an SSID dropdown with signal/lock indicators, Rescan, and a Manual SSID field. Wi-Fi forms use `autocomplete="username"` / `current-password` for iOS and Vaultwarden/Bitwarden.
 - **AP+STA connection test:** Saving Wi-Fi in AP mode keeps `AirQuality-Station` up (`WIFI_AP_STA`) while STA connects for ~15 s. `GET /api/wifi/status` reports `idle` / `connecting` / `connected` / `failed`, LAN IP, and a human-readable reason. Success shows the LAN IP and mDNS link, then shuts the AP down after ~6 s. Failure keeps the AP running so typos can be corrected immediately.

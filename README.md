@@ -16,10 +16,10 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Sensirion SEN55 | I²C SDA / SCL | GPIO6 / GPIO7 (address `0x69`) |
 | Waveshare 4.2" V2 E-Paper | SPI CLK / MOSI | GPIO18 / GPIO19 |
 | Waveshare 4.2" V2 E-Paper | CS / DC / RESET / BUSY | GPIO5 / GPIO16 / GPIO4 / GPIO10 |
-| Touch button | Active HIGH, 500 ms debounce | GPIO3 |
+| Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.1.0`):** RAM **28.7%** (94,184 / 327,680 B), Flash **46.2%** (1,452,121 / 3,145,728 B)
+- **Resource usage (`v2.1.1`):** RAM **31.6%** (103,432 / 327,680 B), Flash **46.5%** (1,461,857 / 3,145,728 B)
 
 ---
 
@@ -30,10 +30,11 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Temperature calibration:** `-2.0 °C` hardware compensation plus an additional WebUI/NVS software offset
 - **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels; header shows `HH:MM`, a Wi-Fi icon, and a warning triangle when any reading is outside its configured threshold; out-of-range values are inverted; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
 - **Dedicated FreeRTOS display task:** SPI and BUSY waits never block sensor reads, Wi-Fi, MQTT, or the web server; display updates pause automatically during OTA
-- **Touch button (GPIO3):** Opens a 15-second device-info page
+- **Touch button (GPIO3):** Short press opens a 15-second device-info page with a WebUI QR code. Holding GPIO3 for 10 seconds clears Wi-Fi credentials and starts the `AirQuality-Station` captive portal.
 - **Persistent 24h history:** Ring buffer in RAM flushed to LittleFS every 20 minutes so graphs survive reboots and OTA updates without wearing out flash
 - **Long-term stability:** Hardware task watchdog enabled, no periodic reboot workaround
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
+- **Dedicated Captive Portal Wi-Fi setup (`v2.1.1`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full two-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
 - **Graphical WebUI:** Two tabs (`AirQuality`, `Settings`) with 24 h SVG trends, threshold badges, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
@@ -59,7 +60,7 @@ esptool.py --chip esp32c6 write_flash 0x0 firmware.factory.bin
 
 ### First Boot & Wi-Fi Setup
 
-On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it, pick or type your SSID in the captive portal, and save. The station keeps the AP up while it tests the LAN connection and reports success (with the new IP) or a failure reason. Once connected, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page).
+On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it; the captive portal opens a lightweight **Wi-Fi Setup** page (`v2.1.1`). Pick or type your SSID and save. The station keeps the AP up while it tests the LAN connection and reports success (with the new IP) or a failure reason. Once connected, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page / GPIO3 QR code). If Wi-Fi needs to be changed later, hold the GPIO3 touch button for 10 seconds to reset credentials and reopen the captive portal.
 
 ---
 
@@ -92,7 +93,9 @@ Command topics:
 | `GET` | `/api/history` | 24 h ring buffer as JSON |
 | `POST` | `/api/refresh` | Trigger an immediate full E-Paper refresh |
 | `GET`/`POST` | `/api/settings` | Read or update Wi-Fi, MQTT, webhook, thresholds, network, WebUI auth, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
-| `GET` | `/api/wifi/scan` | Nearby SSIDs as `[{"ssid":"...","rssi":-55,"secure":true}]` |
+| `GET` | `/api/wifi/scan` | Cached nearby SSIDs as `[{"ssid":"...","rssi":-55,"secure":true}]` (no blocking radio scan) |
+| `GET` | `/api/wifi/scan?rescan=1` | Start a non-blocking async rescan; returns `{"scanning":true,"networks":[...]}` |
+| `GET` | `/api/wifi/scan?status=1` | Async scan status: `{"scanning":bool,"networks":[...]}` |
 | `GET` | `/api/wifi/status` | Live STA test state (`idle` / `connecting` / `connected` / `failed`), IP, and reason |
 | `POST` | `/api/ota/check` | Check GitHub Releases for a newer `firmware.ota.bin` |
 | `POST` | `/api/ota/install` | Download and flash the latest GitHub `firmware.ota.bin`, then reboot |
