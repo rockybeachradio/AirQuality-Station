@@ -18,7 +18,11 @@ void webhookLoop() {
   if (!s.webhook_enabled || s.webhook_url[0] == '\0' || !wifiIsConnected()) {
     return;
   }
-  if (millis() - g_last_push < kWebhookIntervalMs) {
+  uint32_t interval_ms = (uint32_t)s.webhook_interval_s * 1000UL;
+  if (interval_ms < (uint32_t)kMinWebhookIntervalS * 1000UL) {
+    interval_ms = kWebhookIntervalMs;
+  }
+  if (millis() - g_last_push < interval_ms) {
     return;
   }
   g_last_push = millis();

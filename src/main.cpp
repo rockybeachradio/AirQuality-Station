@@ -1,11 +1,13 @@
 #include <Arduino.h>
 #include <esp_task_wdt.h>
 
+#include "alerts.h"
 #include "app_state.h"
 #include "config.h"
 #include "epaper.h"
 #include "history.h"
 #include "mqtt_ha.h"
+#include "ota_updater.h"
 #include "sen55.h"
 #include "settings.h"
 #include "web_ui.h"
@@ -17,8 +19,8 @@ static uint32_t g_last_history = 0;
 static uint32_t g_last_flush = 0;
 static uint32_t g_last_display = 0;
 static uint32_t g_info_until = 0;
-static bool g_touch_armed = true;
 static uint32_t g_touch_high_since = 0;
+static bool g_touch_long_fired = false;
 
 static void setupWatchdog() {
   esp_task_wdt_config_t cfg = {
@@ -33,22 +35,29 @@ static void setupWatchdog() {
   esp_task_wdt_add(NULL);
 }
 
-static bool touchPressedEvent() {
+enum class TouchEvent : uint8_t { None, ShortPress, LongPress };
+
+static TouchEvent touchEvent() {
   bool high = digitalRead(kPinTouch) == (kTouchActiveHigh ? HIGH : LOW);
   uint32_t now = millis();
   if (high) {
     if (g_touch_high_since == 0) {
       g_touch_high_since = now;
+      g_touch_long_fired = false;
     }
-    if (g_touch_armed && (now - g_touch_high_since) >= kTouchDebounceMs) {
-      g_touch_armed = false;
-      return true;
+    if (!g_touch_long_fired && (now - g_touch_high_since) >= kTouchLongPressMs) {
+      g_touch_long_fired = true;
+      return TouchEvent::LongPress;
     }
-  } else {
+  } else if (g_touch_high_since != 0) {
+    uint32_t held = now - g_touch_high_since;
     g_touch_high_since = 0;
-    g_touch_armed = true;
+    if (!g_touch_long_fired && held >= kTouchDebounceMs) {
+      return TouchEvent::ShortPress;
+    }
+    g_touch_long_fired = false;
   }
-  return false;
+  return TouchEvent::None;
 }
 
 static void showInfoPage() {
@@ -59,6 +68,18 @@ static void showInfoPage() {
   appStateSetInfoPage(true);
   appStateSetPage(DisplayPage::DeviceInfo);
   epaperRequest(DisplayPage::DeviceInfo, true);
+  g_info_until = millis() + kInfoPageDurationMs;
+}
+
+static void resetWifiFromTouch() {
+  AppState st = appStateSnapshot();
+  if (st.ota_in_progress) {
+    return;
+  }
+  wifiForgetAndStartAp();
+  appStateSetInfoPage(true);
+  appStateSetPage(DisplayPage::WifiReset);
+  epaperRequest(DisplayPage::WifiReset, true);
   g_info_until = millis() + kInfoPageDurationMs;
 }
 
@@ -74,6 +95,7 @@ void setup() {
 
   historyBegin();
   sen55Begin();
+  sen55ApplyFanAutoClean(settingsGet().fan_auto_clean);
 
   if (!epaperBegin()) {
     Serial.println("E-Paper init failed");
@@ -84,6 +106,7 @@ void setup() {
   wifiBegin();
   webBegin();
   mqttBegin();
+  otaUpdaterBegin();
 
   g_last_flush = millis();
   g_last_display = 0;
@@ -104,6 +127,7 @@ void loop() {
     SensorReadings r{};
     if (sen55Read(r, settingsTempOffset())) {
       appStateSetReadings(r);
+      alertsUpdate(r, settingsGet());
     }
   }
 
@@ -128,8 +152,11 @@ void loop() {
     g_last_display = now;
   }
 
-  if (touchPressedEvent()) {
+  TouchEvent te = touchEvent();
+  if (te == TouchEvent::ShortPress) {
     showInfoPage();
+  } else if (te == TouchEvent::LongPress) {
+    resetWifiFromTouch();
   }
 
   if (!st.ota_in_progress && !st.info_page_active && (now - g_last_display >= kDisplayIntervalMs)) {

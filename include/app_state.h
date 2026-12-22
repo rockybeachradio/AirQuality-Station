@@ -26,6 +26,7 @@ enum class DisplayPage : uint8_t {
   Ota,
   OtaFailed,
   Reboot,
+  WifiReset,
 };
 
 struct AppState {

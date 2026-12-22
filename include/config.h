@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.0.0-beta.1"
+#define FW_VERSION "2.1.0"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION
@@ -37,6 +37,7 @@ static constexpr bool kEpdBusyInverted = false;  // YAML: busy_pin inverted: Fal
 static constexpr int kPinTouch = 3;
 static constexpr bool kTouchActiveHigh = true;
 static constexpr uint32_t kTouchDebounceMs = 500;
+static constexpr uint32_t kTouchLongPressMs = 10000;
 
 // -----------------------------------------------------------------------------
 // Timing
@@ -49,9 +50,17 @@ static constexpr uint32_t kHistoryFlushMs = 20UL * 60UL * 1000UL;  // 20 minutes
 static constexpr uint32_t kMqttPublishMs = 15000;
 static constexpr uint32_t kWebhookIntervalMs = 60000;
 static constexpr uint32_t kWifiConnectTimeoutMs = 20000;
+static constexpr uint32_t kWifiTestTimeoutMs = 15000;
+static constexpr uint32_t kWifiApShutdownDelayMs = 6000;
 static constexpr uint32_t kWifiRetryMs = 30000;
 static constexpr uint32_t kWatchdogTimeoutMs = 30000;
 static constexpr uint32_t kNtpSyncWaitMs = 8000;
+static constexpr uint32_t kOtaCheckAfterConnectMs = 30000;
+static constexpr uint32_t kOtaCheckIntervalMs = 6UL * 60UL * 60UL * 1000UL;
+static constexpr uint32_t kOtaTaskStack = 16384;
+static constexpr const char *kGithubLatestReleaseUrl =
+    "https://api.github.com/repos/rockybeachradio/AirQuality-Station/releases/latest";
+static constexpr const char *kGithubOtaAssetName = "firmware.ota.bin";
 
 // -----------------------------------------------------------------------------
 // History ring buffer: 24 h at 1-minute resolution
@@ -70,6 +79,7 @@ static constexpr uint8_t kDefaultFullRefreshEvery = 30;
 static constexpr uint8_t kMinFullRefreshEvery = 1;
 static constexpr uint8_t kMaxFullRefreshEvery = 120;
 static constexpr uint32_t kEpdSpiHz = 4000000;
+static constexpr int16_t kGraphOriginX = 200;
 
 // -----------------------------------------------------------------------------
 // SEN55 compensation (v1 YAML: temperature_compensation.offset = -2.0)
@@ -79,6 +89,24 @@ static constexpr float kSen55HwTempOffsetC = -2.0f;
 static constexpr float kDefaultTempOffsetC = 0.0f;
 static constexpr float kMinTempOffsetC = -10.0f;
 static constexpr float kMaxTempOffsetC = 10.0f;
+
+// -----------------------------------------------------------------------------
+// Threshold defaults from airquality-station.yaml
+// -----------------------------------------------------------------------------
+static constexpr float kDefaultTempMin = 19.0f;
+static constexpr float kDefaultTempMax = 22.0f;
+static constexpr float kDefaultHumidityMin = 40.0f;
+static constexpr float kDefaultHumidityMax = 60.0f;
+static constexpr float kDefaultVocMax = 400.0f;
+static constexpr float kDefaultNoxMax = 40.0f;
+static constexpr float kDefaultPm1Max = 10.0f;
+static constexpr float kDefaultPm25Max = 15.0f;
+static constexpr float kDefaultPm4Max = 25.0f;
+static constexpr float kDefaultPm10Max = 40.0f;
+static constexpr float kDefaultHysteresisPct = 2.0f;
+static constexpr float kMinHysteresisPct = 0.0f;
+static constexpr float kMaxHysteresisPct = 20.0f;
+static constexpr uint32_t kFanCleanIntervalS = 7UL * 24UL * 60UL * 60UL;
 
 // -----------------------------------------------------------------------------
 // Network defaults (no real credentials)
@@ -94,6 +122,9 @@ static constexpr uint16_t kDefaultMqttPort = 1883;
 static constexpr const char *kMqttClientId = "airquality-station";
 static constexpr const char *kMqttBaseTopic = "airquality-station";
 static constexpr const char *kHaDiscoveryPrefix = "homeassistant";
+static constexpr uint16_t kDefaultWebhookIntervalS = 60;
+static constexpr uint16_t kMinWebhookIntervalS = 10;
+static constexpr uint16_t kMaxWebhookIntervalS = 3600;
 
 // -----------------------------------------------------------------------------
 // NVS
@@ -109,7 +140,7 @@ static constexpr UBaseType_t kDisplayTaskPriority = 1;
 // -----------------------------------------------------------------------------
 // Buffer sizes (fixed, no heap churn in loops)
 // -----------------------------------------------------------------------------
-static constexpr size_t kJsonStatusBytes = 1536;
+static constexpr size_t kJsonStatusBytes = 3072;
 static constexpr size_t kLineBufBytes = 192;
 static constexpr size_t kSsidMax = 32;
 static constexpr size_t kPassMax = 64;
@@ -117,3 +148,5 @@ static constexpr size_t kHostMax = 64;
 static constexpr size_t kUrlMax = 192;
 static constexpr size_t kUserMax = 32;
 static constexpr size_t kMqttPassMax = 64;
+static constexpr size_t kIpStrMax = 15;
+static constexpr size_t kWifiScanMax = 24;

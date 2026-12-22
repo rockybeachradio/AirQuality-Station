@@ -1,5 +1,18 @@
 # AirQuality Station – CHANGELOG
 
+## v2.1.0 (2026-12-22) – Captive portal feedback, e-paper alerts, graphical WebUI
+- **Wi-Fi setup:** `GET /api/wifi/scan` returns deduplicated 2.4 GHz networks sorted by RSSI. Captive portal and Settings use an SSID dropdown with signal/lock indicators, Rescan, and a Manual SSID field. Wi-Fi forms use `autocomplete="username"` / `current-password` for iOS and Vaultwarden/Bitwarden.
+- **AP+STA connection test:** Saving Wi-Fi in AP mode keeps `AirQuality-Station` up (`WIFI_AP_STA`) while STA connects for ~15 s. `GET /api/wifi/status` reports `idle` / `connecting` / `connected` / `failed`, LAN IP, and a human-readable reason. Success shows the LAN IP and mDNS link, then shuts the AP down after ~6 s. Failure keeps the AP running so typos can be corrected immediately.
+- **E-paper dashboard:** Header shows only `HH:MM` aligned with the 24 h graphs (`x = 200`), a Wi-Fi signal icon, and a warning triangle when any reading is outside its threshold. Footer version/trend text is removed. Out-of-range metric values are drawn as inverted black pills.
+- **Configurable thresholds** persisted in NVS with the original YAML defaults (`temp 19–22 °C`, `humidity 40–60 %`, `VOC 400`, `NOx 40`, `PM1/2.5/4/10 10/15/25/40`) and exposed on `/api/status` and `/api/settings`. `/api/status` and `/api/history` remain backwards-compatible with the Homey Pro app.
+- **WebUI:** Self-contained dark two-tab UI (`AirQuality` / `Settings`) with live sensor cards, 24 h SVG trends and dashed threshold lines, plus Settings cards for thresholds, Wi-Fi, DHCP/static IP, optional HTTP Basic Auth, MQTT, webhook, display calibration, and OTA. The Firmware Update card shows the installed version (`Current Version: v2.1.0`) above the upload control. Homey continues to use unauthenticated `GET /api/status`, `GET /api/history`, and `POST /api/refresh`.
+- **GitHub Release OTA:** Background checker queries `releases/latest` 30 s after STA connect and every 6 h, compares semver, and exposes `POST /api/ota/check`, `POST /api/ota/install`, plus an `ota` object on `/api/status`. The e-paper header shows an update icon left of the Wi-Fi icon when a newer release is available. Settings can check GitHub, show the new version, install with a live progress bar, and still accept a manual `firmware.ota.bin` upload.
+- **SEN55 fan cleaning:** `POST /api/sen55/clean` starts `startFanCleaning()`. Settings expose an On/Off **automatic fan cleaning** toggle (`fan_auto_clean`, default on) applied with `setFanAutoCleaningInterval(enabled ? 604800 : 0)` on boot and whenever settings are saved, plus a **Clean SEN55 Fan Now** button.
+- **Touch gestures:** Short press opens the 15 s device-info page with a WebUI QR code. Holding GPIO3 for 10 s clears Wi-Fi credentials, starts the `AirQuality-Station` captive portal, and shows a confirmation on the e-paper.
+- **Threshold hysteresis:** Configurable `hysteresis_pct` (default 2.0 %) keeps alerts, the warning triangle, and inverted pills from flickering at the boundary. `/api/status` now includes `alerts` and `thresholds` objects while keeping all v2.0.0 fields.
+- **Backup and export:** `GET /api/config/export`, `POST /api/config/import`, and `GET /api/history.csv`, with matching WebUI buttons. Config export omits secrets.
+- Firmware version is now `2.1.0`. WebFlasher images and `manifest.json` are updated accordingly.
+
 ## v2.0.0-beta.1 (2026-12-21) – WebFlasher and release packaging
 - Added ESP Web Tools flasher (`index.html`, `manifest.json`, committed `webflasher/` images).
 - `copy_release.py` post-build script copies bootloader/partitions/boot_app0/app images, updates version metadata, and writes `releases/<version>/` factory + OTA artifacts.
