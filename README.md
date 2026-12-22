@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH, 500 ms debounce | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.1.0`):** RAM **28.7%** (94,184 / 327,680 B), Flash **46.2%** (1,452,121 / 3,145,728 B)
+- **Resource usage (`v2.1.0`):** RAM **28.7%** (94,184 / 327,680 B), Flash **46.2%** (1,452,155 / 3,145,728 B)
 
 ---
 
@@ -28,7 +28,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Platform:** PlatformIO + `pioarduino` **55.03.313** (Arduino Core **3.3.13**, ESP-IDF **5.5.6**), custom dual-OTA + LittleFS partition table
 - **All 8 SEN55 measurements:** PM1.0, PM2.5, PM4.0, PM10, humidity, temperature, VOC index, and NOx index
 - **Temperature calibration:** `-2.0 °C` hardware compensation plus an additional WebUI/NVS software offset
-- **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels; header shows `HH:MM`, a Wi-Fi icon, and a warning triangle when any reading is outside its configured threshold; out-of-range values are inverted; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
+- **E-Paper dashboard (`GxEPD2`):** Current readings and 24-hour trend sparklines for all 8 channels; header shows `HH:MM`, a Wi-Fi icon, and a warning triangle immediately left of the Wi-Fi icon when any reading is outside its configured threshold; out-of-range values are inverted; partial refresh every 60 s and configurable full refresh (default: every 30 updates)
 - **Dedicated FreeRTOS display task:** SPI and BUSY waits never block sensor reads, Wi-Fi, MQTT, or the web server; display updates pause automatically during OTA
 - **Touch button (GPIO3):** Opens a 15-second device-info page
 - **Persistent 24h history:** Ring buffer in RAM flushed to LittleFS every 20 minutes so graphs survive reboots and OTA updates without wearing out flash

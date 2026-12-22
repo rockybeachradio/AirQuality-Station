@@ -195,17 +195,20 @@ static void renderDashboard(const AppState &st) {
   g_display.setTextColor(GxEPD_BLACK);
 
   const SensorReadings &r = st.readings;
-  if (r.valid && alerts.any) {
-    drawWarningTriangle(6, 4);
-  }
 
   wifiFormatTime(line, sizeof(line), "%H:%M");
   g_display.setFont(&FreeSansBold12pt7b);
   g_display.setCursor(kGraphOriginX, 22);
   g_display.print(line[0] ? line : "--:--");
 
+  // Top-right: optional update icon, warning triangle, then Wi-Fi.
+  int16_t icon_x = 348;
+  if (r.valid && alerts.any) {
+    drawWarningTriangle(icon_x, 4);
+    icon_x -= 22;
+  }
   if (otaUpdateAvailable()) {
-    drawUpdateIcon(348, 4);
+    drawUpdateIcon(icon_x, 4);
   }
   drawWifiIcon(378, 8, st.wifi_connected, st.rssi);
 
