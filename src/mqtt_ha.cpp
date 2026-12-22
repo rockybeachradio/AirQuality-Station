@@ -20,11 +20,39 @@ static uint32_t g_last_attempt = 0;
 static uint32_t g_last_publish = 0;
 static bool g_discovery_sent = false;
 
+static void jsonEscapeName(char *dst, size_t dst_len, const char *src) {
+  size_t used = 0;
+  if (!dst || dst_len == 0) {
+    return;
+  }
+  dst[0] = '\0';
+  if (!src) {
+    return;
+  }
+  for (const unsigned char *p = (const unsigned char *)src; *p && used + 2 < dst_len; p++) {
+    if (*p == '"' || *p == '\\') {
+      if (used + 3 >= dst_len) {
+        break;
+      }
+      dst[used++] = '\\';
+      dst[used++] = (char)*p;
+    } else if (*p < 0x20) {
+      continue;
+    } else {
+      dst[used++] = (char)*p;
+    }
+  }
+  dst[used] = '\0';
+}
+
 static void deviceJson(char *buf, size_t len) {
+  Settings s = settingsGet();
+  char name[kDeviceNameMax * 2 + 1];
+  jsonEscapeName(name, sizeof(name), s.device_name[0] ? s.device_name : kFriendlyName);
   snprintf(buf, len,
            "\"dev\":{\"ids\":[\"%s\"],\"name\":\"%s\",\"mf\":\"rockybeachradio\","
            "\"mdl\":\"ESP32-C6 SEN55\",\"sw\":\"%s\"}",
-           kHostname, kFriendlyName, kFirmwareVersion);
+           kHostname, name, kFirmwareVersion);
 }
 
 static void publishDiscoverySensor(const char *object, const char *name, const char *unit,
@@ -32,7 +60,7 @@ static void publishDiscoverySensor(const char *object, const char *name, const c
                                    const char *state_class) {
   char topic[128];
   char payload[768];
-  char dev[192];
+  char dev[256];
   deviceJson(dev, sizeof(dev));
   snprintf(topic, sizeof(topic), "%s/sensor/%s/%s/config", kHaDiscoveryPrefix, kHostname, object);
   snprintf(payload, sizeof(payload),
@@ -48,7 +76,7 @@ static void publishDiscoveryNumber(const char *object, const char *name, const c
                                    float min_v, float max_v, float step) {
   char topic[128];
   char payload[768];
-  char dev[192];
+  char dev[256];
   deviceJson(dev, sizeof(dev));
   snprintf(topic, sizeof(topic), "%s/number/%s/%s/config", kHaDiscoveryPrefix, kHostname, object);
   snprintf(payload, sizeof(payload),
@@ -63,7 +91,7 @@ static void publishDiscoveryNumber(const char *object, const char *name, const c
 static void publishDiscoveryButton(const char *object, const char *name, const char *cmd) {
   char topic[128];
   char payload[512];
-  char dev[192];
+  char dev[256];
   deviceJson(dev, sizeof(dev));
   snprintf(topic, sizeof(topic), "%s/button/%s/%s/config", kHaDiscoveryPrefix, kHostname, object);
   snprintf(payload, sizeof(payload),

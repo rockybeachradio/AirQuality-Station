@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.3.1"
+#define FW_VERSION "2.4.0"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION
@@ -164,3 +164,5 @@ static constexpr size_t kUserMax = 32;
 static constexpr size_t kMqttPassMax = 64;
 static constexpr size_t kIpStrMax = 15;
 static constexpr size_t kWifiScanMax = 24;
+static constexpr size_t kDeviceNameMax = 39;
+static constexpr const char *kDefaultDeviceName = "AirQuality Station";

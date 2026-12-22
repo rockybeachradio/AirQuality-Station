@@ -306,6 +306,8 @@ static void drawMetricRow(int16_t y, const char *label, float value, int decimal
   drawSparkline(kGraphOriginX, y, 194, 28, channel);
 }
 
+static void truncateToWidth(char *dst, size_t dst_len, const char *src, int16_t max_w);
+
 static void renderDashboard(const AppState &st) {
   char line[kLineBufBytes];
   AlertFlags alerts = alertsSnapshot();
@@ -314,10 +316,13 @@ static void renderDashboard(const AppState &st) {
 
   const SensorReadings &r = st.readings;
 
-  wifiFormatTime(line, sizeof(line), "%a  %d %b %Y");
+  Settings dash_cfg = settingsGet();
+  const char *header_name = dash_cfg.device_name[0] ? dash_cfg.device_name : kDefaultDeviceName;
   g_display.setFont(&FreeSansBold9pt7b);
+  // Keep the custom name left of the centered clock and the top-right Wi-Fi icon.
+  truncateToWidth(line, sizeof(line), header_name, (int16_t)(kGraphOriginX - 16));
   g_display.setCursor(8, 16);
-  g_display.print(line[0] ? line : "Waiting for NTP");
+  g_display.print(line);
 
   wifiFormatTime(line, sizeof(line), "%H:%M");
   g_display.setFont(&FreeSansBold12pt7b);
@@ -433,7 +438,8 @@ static void renderInfo(const AppState &st) {
   snprintf(line, sizeof(line), "%u samples", (unsigned)historyCount());
   drawRow(138, "History", line, short_right);
 
-  drawRow(156, "Name", kHostname, full_right);
+  Settings info_cfg = settingsGet();
+  drawRow(156, "Name", info_cfg.device_name[0] ? info_cfg.device_name : kDefaultDeviceName, full_right);
   drawRow(178, "SSID", st.ssid[0] ? st.ssid : (wifiIsApMode() ? kApSsid : "-"), full_right);
   drawRow(200, "IP", st.ip, full_right);
   drawRow(222, "MAC", st.mac, full_right);
@@ -443,7 +449,9 @@ static void renderInfo(const AppState &st) {
 
   char url[64];
   if (st.wifi_connected) {
-    snprintf(url, sizeof(url), "http://%s.local/", kMdnsName);
+    char host[33];
+    wifiMdnsHostname(host, sizeof(host));
+    snprintf(url, sizeof(url), "http://%s.local/", host);
   } else {
     snprintf(url, sizeof(url), "http://%s/", st.ip[0] ? st.ip : "192.168.4.1");
   }

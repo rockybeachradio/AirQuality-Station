@@ -18,13 +18,21 @@ h1{margin:0;font-size:1.15rem} .pills{display:flex;gap:8px;align-items:center;fl
 .pill{font-size:.78rem;padding:4px 8px;border-radius:999px;background:#1d2b44;color:var(--mut);font-weight:700}
 .pill.on{color:#bbf7d0;background:#14532d}.pill.off{color:#fecaca;background:#7f1d1d}
 .pill.warn{color:#bfdbfe;background:#1e3a5f}
-#wifiPill{font-size:.86rem;padding:6px 12px;line-height:1.3;white-space:normal;max-width:100%}
+.wifiicon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:#1d2b44;color:#93a4bd;flex:0 0 auto}
+.wifiicon.on{color:#bbf7d0;background:#14532d}
+.wifiicon.off{color:#fecaca;background:#7f1d1d}
+.wifiicon.warn{color:#bfdbfe;background:#1e3a5f}
+.wifiicon svg{display:block;width:22px;height:22px}
+.wifiicon .wifislash{display:none}
+.wifiicon.off .wifislash{display:block}
+#mqttPill,#whPill{display:none}
 nav{display:flex;gap:8px;margin-top:10px}
 nav button{flex:1;border:0;border-radius:10px;padding:10px;background:#1d2b44;color:var(--txt);font-weight:700;cursor:pointer}
 nav button.act{background:var(--acc)}
 main{padding:16px;max-width:1440px;margin:auto}
 .tab{display:none}.tab.act{display:block}
-.grid,.thgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.thgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative;overflow:visible}
 .card h2{margin:0 0 10px;font-size:1rem}
 .lbl{color:var(--mut);font-size:.8rem}.val{font-size:1.7rem;font-weight:800;margin:4px 0}
@@ -57,33 +65,44 @@ small{color:var(--mut)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
 .legend i{display:inline-block;width:18px;border-top:2px dashed;margin-right:6px;vertical-align:middle}
 .legend .info-line{border-color:#f59e0b}.legend .warn-line{border-color:#ef4444}
-.thcard{min-width:0}
-.thhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
-.thhead h2{margin:0;font-size:1rem}
+.thcard{min-width:0;padding:12px 14px}
+.thhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+.thhead h2{margin:0;font-size:.95rem}
 .unitbadge{font-size:.72rem;padding:3px 8px;border-radius:999px;background:#1d2b44;color:#93c5fd;font-weight:700;white-space:nowrap}
-.optpill{display:inline-block;color:var(--mut);font-size:.78rem;background:#0e1728;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:0 0 12px}
-.thmx{display:grid;gap:8px 10px;align-items:center;min-width:0}
-.thmx.mm{grid-template-columns:56px auto auto}
-.thmx.mx{grid-template-columns:56px auto}
+.optpill{display:inline-block;color:var(--mut);font-size:.75rem;background:#0e1728;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin:0 0 8px}
+.thmx{display:grid;gap:8px 10px;align-items:center;justify-content:start;min-width:0;width:max-content;max-width:100%}
+.thmx.mm{grid-template-columns:46px 112px 112px}
+.thmx.mx{grid-template-columns:46px 112px}
 .thcol{color:var(--mut);font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:center}
 .thlvl{display:inline-flex;align-items:center;justify-content:center;height:32px;border-radius:8px;font-size:.72rem;font-weight:800;letter-spacing:.02em}
 .thlvl.th-info{background:rgba(251,191,36,.16);color:#fbbf24;border:1px solid rgba(251,191,36,.38)}
 .thlvl.th-warn{background:rgba(248,113,113,.16);color:#f87171;border:1px solid rgba(248,113,113,.38)}
-.thval{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.thunit{color:var(--mut);font-size:.78rem;font-weight:700;white-space:nowrap}
-.thmx input,.thval input,.thcard input[type=number]{width:90px;max-width:100px;min-width:0;padding:8px 6px;text-align:center;font-size:16px}
+.thval{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;width:100%}
+.thunit{color:var(--mut);font-size:.72rem;font-weight:700;white-space:nowrap}
+.thmx input,.thval input,.thcard input[type=number]{width:72px;max-width:78px;min-width:0;padding:7px 4px;text-align:center;font-size:16px}
 .mhead{display:flex;align-items:center;gap:8px;position:relative;min-width:0}
-.infobtn{width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--line);background:#1d2b44;color:#93c5fd;font-size:11px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+.infobtn{width:22px;height:22px;padding:0;border-radius:50%;border:1.5px solid #93c5fd;background:#1d2b44;color:#dbeafe;font-size:13px;font-weight:800;line-height:22px;text-align:center;cursor:pointer;flex:0 0 auto;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center}
 .infobtn[aria-expanded="true"]{background:#1e3a5f;border-color:#3b82f6;color:#dbeafe}
-.mpop{display:none;position:absolute;left:0;top:24px;z-index:9;width:min(300px,calc(100vw - 48px));padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.mpop{display:none;position:absolute;left:0;top:28px;z-index:9;width:min(300px,calc(100vw - 48px));padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
 .mpop.show{display:block}
 .chartwrap{position:relative}
 .charttip{display:none;position:absolute;z-index:6;min-width:148px;max-width:220px;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #334155;color:#e8eef8;font-size:.75rem;line-height:1.4;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
 .charttip.show{display:block}
 .charttip b{display:block;font-size:.82rem}
-.thactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
-.thactions button.btn{width:100%;max-width:calc((100% - 18px)/2);margin-top:0}
-.thactions #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
+.thactions{display:flex;flex-direction:column;gap:10px;margin-top:12px;max-width:420px}
+.thactions button.btn{width:100%;max-width:100%;margin-top:0}
+.thactions #thMsg{display:block;min-height:1.2em}
+input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:18px;height:18px;min-width:18px;padding:0;margin:0;border-radius:3px;accent-color:var(--acc);flex:0 0 auto;vertical-align:middle;background:transparent}
+.chkrow{display:flex;align-items:center;gap:8px;margin:.55rem 0 .2rem;color:var(--txt);font-size:.9rem}
+.authstat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+button.danger{background:#b91c1c}
+.modal{display:none;position:fixed;inset:0;z-index:40;background:rgba(2,6,23,.72);align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex}
+.modalbox{width:min(420px,100%);background:#152033;border:1px solid #7f1d1d;border-radius:14px;padding:16px}
+.modalbox h2{margin:0 0 8px;color:#fecaca}
+.modalbox p{margin:0 0 14px;color:var(--txt);line-height:1.45}
+.modalbtns{display:flex;flex-direction:column;gap:10px}
+.modalbtns button.btn{margin-top:0}
 .aqtop{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 22px}
 .aqstatus{flex:1 1 280px;padding:12px 14px;border-radius:14px;line-height:1.35;border:1px solid var(--line);background:#1d2b44;color:var(--txt)}
 .aqstatustxt{font-weight:700}
@@ -98,14 +117,12 @@ small{color:var(--mut)}
 .derived .val{font-size:1.35rem;margin:2px 0 0}
 .statline{color:var(--mut);font-size:.78rem;margin-top:8px}
 @media(max-width:900px){
-  .grid,.thgrid,.derived{grid-template-columns:1fr}
-  .thactions button.btn{max-width:100%}
+  .grid,.derived{grid-template-columns:1fr}
 }
 @media(max-width:640px){
   .row{grid-template-columns:1fr}
   .top{flex-direction:column;align-items:stretch}
   .pills{width:100%}
-  #wifiPill{flex:1 1 100%;text-align:center;font-size:.92rem}
   nav button{padding:10px 6px;font-size:.9rem}
 }
 </style>
@@ -113,11 +130,19 @@ small{color:var(--mut)}
 <body>
 <header>
   <div class="top">
-    <h1>AirQuality Station</h1>
+    <h1 id="brandTitle">AirQuality Station</h1>
     <div class="pills">
-      <span class="pill" id="wifiPill">Wi-Fi</span>
-      <span class="pill" id="mqttPill">MQTT</span>
-      <span class="pill" id="ipPill">--</span>
+      <span class="wifiicon off" id="wifiPill" title="Wi-Fi" aria-label="Wi-Fi">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="18.2" r="1.7" fill="currentColor"/>
+          <path d="M8.15 14.35a5.45 5.45 0 0 1 7.7 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M5.35 11.15a9.4 9.4 0 0 1 13.3 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M2.55 7.95a13.35 13.35 0 0 1 18.9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="wifislash" d="M5 5.2 L19 19.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="pill off" id="mqttPill">MQTT</span>
+      <span class="pill off" id="whPill">Webhook</span>
       <button class="btn" style="width:auto;margin:0;padding:8px 12px" onclick="refreshEpd()" data-i18n="refreshEpd">Refresh E-Paper</button>
     </div>
   </div>
@@ -148,7 +173,7 @@ small{color:var(--mut)}
     <p class="legend"><span><i class="info-line"></i><span data-i18n="info">Info</span></span><span><i class="warn-line"></i><span data-i18n="warnEpd">Warn (e-paper alerts)</span></span></p>
     <form id="thForm" onsubmit="saveThresholds(event)">
       <div class="thgrid" id="thCards"></div>
-      <div class="thactions">
+      <div class="card thactions">
         <button class="btn" type="submit" data-i18n="saveTh">Save Thresholds</button>
         <button class="btn sec" type="button" onclick="resetThresholdDefaults()" data-i18n="resetTh">Reset to Recommended Defaults</button>
         <small id="thMsg"></small>
@@ -158,12 +183,14 @@ small{color:var(--mut)}
   <section id="set" class="tab">
     <div class="grid">
       <form class="card" id="langForm" onsubmit="saveLangUnits(event)">
-        <h2 data-i18n="langCard">Language &amp; Units</h2>
+        <h2 data-i18n="langCard">Device, Language &amp; Units</h2>
+        <label data-i18n="deviceName">Device Name</label>
+        <input id="device_name" maxlength="39" autocomplete="off">
         <label data-i18n="language">Language</label>
         <select id="ui_lang"><option value="en">English</option><option value="de">Deutsch</option></select>
         <label data-i18n="tempUnit">Temperature Unit</label>
         <select id="temp_unit"><option value="C">°C (Celsius)</option><option value="F">°F (Fahrenheit)</option></select>
-        <button class="btn" type="submit" data-i18n="saveLang">Save language &amp; units</button>
+        <button class="btn" type="submit" data-i18n="saveLang">Save device, language &amp; units</button>
         <small id="langMsg"></small>
       </form>
 
@@ -188,7 +215,7 @@ small{color:var(--mut)}
         <div class="meta"><span>IP</span><b id="netIp">--</b></div>
         <div class="meta"><span>MAC</span><b id="netMac">--</b></div>
         <div class="meta"><span>RSSI</span><b id="netRssi">--</b></div>
-        <div class="meta"><span>mDNS</span><b>airquality-station.local</b></div>
+        <div class="meta"><span>mDNS</span><b id="netMdns">airquality-station.local</b></div>
         <label data-i18n="addressing">Addressing</label>
         <select id="use_dhcp" onchange="toggleStatic()"><option value="1">DHCP</option><option value="0" data-i18n="staticIp">Static IP</option></select>
         <div id="staticBox">
@@ -207,11 +234,12 @@ small{color:var(--mut)}
 
       <form class="card" onsubmit="saveAuth(event)">
         <h2 data-i18n="authCard">WebUI Security</h2>
+        <div class="authstat"><span data-i18n="authStatus">Protection</span><span class="pill" id="authStatus">Off</span></div>
         <label data-i18n="username">Username</label>
         <input id="web_user" autocomplete="username">
         <label data-i18n="password">Password</label>
         <input id="web_password" type="password" autocomplete="new-password" data-i18n-placeholder="authPh" placeholder="empty keeps current; blank+save with clear">
-        <label><input type="checkbox" id="web_clear" style="width:auto"> <span data-i18n="disableAuth">Disable password protection</span></label>
+        <label class="chkrow" id="webClearWrap" style="display:none"><input type="checkbox" id="web_clear"> <span data-i18n="disableAuth">Disable password protection</span></label>
         <button class="btn" type="submit" data-i18n="saveAuth">Save security</button>
         <small id="authMsg"></small>
       </form>
@@ -289,9 +317,26 @@ small{color:var(--mut)}
         <small id="otaMsg" data-i18n="selectFw">Select a firmware.ota.bin image to upload.</small>
         <button class="btn" type="button" onclick="uploadFw()" data-i18n="uploadFw">Upload firmware</button>
       </div>
+
+      <div class="card">
+        <h2 data-i18n="resetCard">Factory Reset</h2>
+        <p class="lbl" data-i18n="resetWarn">This erases all settings, including Wi-Fi credentials, and reboots into AP setup mode.</p>
+        <button class="btn danger" type="button" onclick="openFactoryReset()" data-i18n="resetBtn">Factory Reset (incl. Wi-Fi)</button>
+        <small id="resetMsg"></small>
+      </div>
     </div>
   </section>
 </main>
+<div class="modal" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div class="modalbox">
+    <h2 id="resetModalTitle" data-i18n="resetConfirmTitle">Confirm factory reset</h2>
+    <p data-i18n="resetConfirmBody">All settings including Wi-Fi credentials will be erased. The device will reboot into AP setup mode. Continue?</p>
+    <div class="modalbtns">
+      <button class="btn danger" type="button" onclick="confirmFactoryReset()" data-i18n="resetConfirmYes">Yes, erase everything</button>
+      <button class="btn sec" type="button" onclick="closeFactoryReset()" data-i18n="resetConfirmNo">Cancel</button>
+    </div>
+  </div>
+</div>
 <script>
 const METRICS=[
   {k:"temperature",l:"Temperature",t:"Temperature",u:"°C",d:1,scale:"",optC:[19,23],lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
@@ -318,11 +363,11 @@ en:{
   histCard:"History Export",histDesc:"Download the last 24 hours of sensor history as a CSV file.",
   temperature:"Temperature",humidity:"Humidity",
   info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (e-paper alerts)",saveTh:"Save Thresholds",resetTh:"Reset to Recommended Defaults",
-  langCard:"Language & Units",language:"Language",tempUnit:"Temperature Unit",saveLang:"Save language & units",
+  langCard:"Device, Language & Units",deviceName:"Device Name",language:"Language",tempUnit:"Temperature Unit",saveLang:"Save device, language & units",
   wifiCard:"Wi-Fi Settings",network:"Network",rescan:"Rescan",manualSsid:"Manual SSID",ssidUser:"SSID / Username",
   password:"Password",unchangedEmpty:"unchanged if empty",saveWifi:"Save Wi-Fi",netCard:"IP / Network Settings",
   addressing:"Addressing",staticIp:"Static IP",gateway:"Gateway",subnet:"Subnet",saveNet:"Save network",
-  authCard:"WebUI Security",username:"Username",authPh:"empty keeps current; blank+save with clear",
+  authCard:"WebUI Security",authStatus:"Protection",authActive:"Active",authOff:"Off",username:"Username",authPh:"empty keeps current; blank+save with clear",
   disableAuth:"Disable password protection",saveAuth:"Save security",mqttCard:"MQTT Settings (Home Assistant)",
   enable:"Enable",off:"Off",on:"On",broker:"Broker",port:"Port",saveMqtt:"Save MQTT",
   whCard:"Webhook Settings (Homey Pro)",intervalS:"Interval (seconds)",saveWh:"Save webhook",
@@ -333,6 +378,11 @@ en:{
   otaCard:"Firmware Update (OTA)",checkOta:"Check for Update on GitHub",otaHint:"GitHub release status will appear here.",
   updateNow:"Update Now",manualOta:"Manual firmware.ota.bin upload",dropFw:"Drop firmware.ota.bin here or click to choose",
   selectFw:"Select a firmware.ota.bin image to upload.",uploadFw:"Upload firmware",
+  resetCard:"Factory Reset",resetWarn:"This erases all settings, including Wi-Fi credentials, and reboots into AP setup mode.",
+  resetBtn:"Factory Reset (incl. Wi-Fi)",resetConfirmTitle:"Confirm factory reset",
+  resetConfirmBody:"All settings including Wi-Fi credentials will be erased. The device will reboot into AP setup mode. Continue?",
+  resetConfirmYes:"Yes, erase everything",resetConfirmNo:"Cancel",resetting:"Resetting and rebooting…",resetFail:"Factory reset failed",
+  mqttErr:"MQTT error",whErr:"Webhook error",
   hysteresis:"Hysteresis (%)",hystAria:"What is Hysteresis?",
   hystInfo:"Prevents alerts from flickering on and off when a reading hovers right at a threshold. Once an alert triggers, the value must move back inside the safe range by this percentage (e.g. 2%) before the alert clears.",
   min:"Min",max:"Max",optimal:"Optimal",scale:"Scale",now:"Now",saved:"Saved",saveFailed:"Save failed",
@@ -370,11 +420,11 @@ de:{
   histCard:"Verlaufsdaten-Export",histDesc:"Laden Sie die Sensordaten der letzten 24 Stunden als CSV-Datei herunter.",
   temperature:"Temperatur",humidity:"Humidity",
   info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (E-Paper-Alarme)",saveTh:"Schwellenwerte speichern",resetTh:"Empfohlene Standardwerte",
-  langCard:"Sprache & Einheiten",language:"Sprache",tempUnit:"Temperatureinheit",saveLang:"Sprache & Einheiten speichern",
+  langCard:"Gerät, Sprache & Einheiten",deviceName:"Gerätename",language:"Sprache",tempUnit:"Temperatureinheit",saveLang:"Gerät, Sprache & Einheiten speichern",
   wifiCard:"WLAN-Einstellungen",network:"Netzwerk",rescan:"Neu suchen",manualSsid:"SSID manuell",ssidUser:"SSID / Benutzername",
   password:"Passwort",unchangedEmpty:"leer lassen, um beizubehalten",saveWifi:"WLAN speichern",netCard:"IP- / Netzwerkeinstellungen",
   addressing:"Adressierung",staticIp:"Statische IP",gateway:"Gateway",subnet:"Subnetz",saveNet:"Netzwerk speichern",
-  authCard:"WebUI-Sicherheit",username:"Benutzername",authPh:"leer behält das aktuelle Passwort",
+  authCard:"WebUI-Sicherheit",authStatus:"Schutz",authActive:"Aktiv",authOff:"Aus",username:"Benutzername",authPh:"leer behält das aktuelle Passwort",
   disableAuth:"Passwortschutz deaktivieren",saveAuth:"Sicherheit speichern",mqttCard:"MQTT-Einstellungen (Home Assistant)",
   enable:"Aktivieren",off:"Aus",on:"Ein",broker:"Broker",port:"Port",saveMqtt:"MQTT speichern",
   whCard:"Webhook-Einstellungen (Homey Pro)",intervalS:"Intervall (Sekunden)",saveWh:"Webhook speichern",
@@ -385,6 +435,11 @@ de:{
   otaCard:"Firmware-Update (OTA)",checkOta:"Auf GitHub nach Update suchen",otaHint:"Der GitHub-Release-Status erscheint hier.",
   updateNow:"Jetzt aktualisieren",manualOta:"Manueller Upload von firmware.ota.bin",dropFw:"firmware.ota.bin hier ablegen oder klicken",
   selectFw:"Bitte eine firmware.ota.bin-Datei wählen.",uploadFw:"Firmware hochladen",
+  resetCard:"Werkseinstellungen",resetWarn:"Löscht alle Einstellungen inklusive WLAN-Zugangsdaten und startet im AP-Einrichtungsmodus neu.",
+  resetBtn:"Auf Werkseinstellungen zurücksetzen",resetConfirmTitle:"Sicherheitsabfrage",
+  resetConfirmBody:"Alle Einstellungen inklusive WLAN-Zugangsdaten werden gelöscht. Das Gerät startet im AP-Einrichtungsmodus neu. Fortfahren?",
+  resetConfirmYes:"Ja, alles löschen",resetConfirmNo:"Abbrechen",resetting:"Zurücksetzen und Neustart…",resetFail:"Zurücksetzen fehlgeschlagen",
+  mqttErr:"MQTT-Fehler",whErr:"Webhook-Fehler",
   hysteresis:"Hysteresis (%)",hystAria:"Was ist Hysteresis?",
   hystInfo:"Verhindert, dass Alarme flackern, wenn ein Messwert genau an einer Schwelle liegt. Nach einem Alarm muss der Wert um diesen Prozentsatz (z. B. 2 %) wieder in den sicheren Bereich zurückkehren, bevor der Alarm endet.",
   min:"Min",max:"Max",optimal:"Optimal",scale:"Skala",now:"Jetzt",saved:"Gespeichert",saveFailed:"Speichern fehlgeschlagen",
@@ -447,10 +502,22 @@ function setTxt(id,val){const el=$(id); if(!el) return; val=String(val); if(el.t
 function setDisp(el,val){if(el && el.style.display!==val) el.style.display=val;}
 function pauseBackgroundPoll(){return $("th").classList.contains("act")||$("set").classList.contains("act")}
 function thSrc(){return Object.assign({}, settings, status.thresholds||{})}
+function deviceTitle(){return settings.device_name||status.device_name||"AirQuality Station"}
+function applyDeviceName(){
+  const name=deviceTitle();
+  document.title=name;
+  setTxt("brandTitle", name);
+}
+function mdnsHost(name){
+  const slug=String(name||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  return slug||"airquality-station";
+}
 function applyI18n(){
   document.documentElement.lang=lang();
   document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.getAttribute("data-i18n"));});
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.setAttribute("placeholder", t(el.getAttribute("data-i18n-placeholder")));});
+  applyDeviceName();
+  fillAuthStatus();
 }
 function showTab(id){
   $("aq").classList.toggle("act",id==="aq");
@@ -923,7 +990,23 @@ function fillSettings(){
   setVal("wifi_ssid",settings.wifi_ssid||"");
   setVal("ui_lang", settings.ui_lang==="de"?"de":"en");
   setVal("temp_unit", settings.temp_unit==="F"?"F":"C");
+  setVal("device_name", settings.device_name||"AirQuality Station");
+  fillAuthStatus();
+  applyDeviceName();
+  setTxt("netMdns", mdnsHost(settings.device_name||status.device_name)+".local");
   toggleStatic();
+}
+function fillAuthStatus(){
+  const on=!!settings.web_password_set;
+  const pill=$("authStatus");
+  if(pill){
+    setTxt("authStatus", on?t("authActive"):t("authOff"));
+    const cls="pill"+(on?" on":"");
+    if(pill.className!==cls) pill.className=cls;
+  }
+  const wrap=$("webClearWrap");
+  if(wrap) wrap.style.display=on?"flex":"none";
+  if(!on && $("web_clear")) $("web_clear").checked=false;
 }
 function toggleStatic(){$("staticBox").style.display=$("use_dhcp").value==="1"?"none":"block"}
 async function loadStatus(){
@@ -931,22 +1014,42 @@ async function loadStatus(){
   status=await fetch("/api/status").then(r=>r.json());
   if(status.ui_lang && !settings.ui_lang) settings.ui_lang=status.ui_lang;
   if(status.temp_unit && !settings.temp_unit) settings.temp_unit=status.temp_unit;
-  let wifiTxt=t("wifiOff"), wifiCls="pill off";
+  if(status.device_name && !settings.device_name) settings.device_name=status.device_name;
+  applyDeviceName();
+  const wifiEl=$("wifiPill");
+  let wifiTitle=t("wifiOff"), wifiCls="wifiicon off";
   if(status.wifi){
     const rssi=(status.rssi??"--")+" dBm";
     const ssid=String(status.ssid||"").trim();
-    wifiTxt=ssid?("Wi-Fi: "+ssid+" ("+rssi+")"):(t("wifiOn")+" ("+rssi+")");
-    wifiCls="pill on";
+    wifiTitle=ssid?(ssid+" ("+rssi+")"):(t("wifiOn")+" ("+rssi+")");
+    wifiCls="wifiicon on";
   }else if(status.ap){
-    wifiTxt=t("apMode");
-    wifiCls="pill warn";
+    wifiTitle=t("apMode");
+    wifiCls="wifiicon warn";
   }
-  setTxt("wifiPill", wifiTxt);
-  if($("wifiPill").className!==wifiCls) $("wifiPill").className=wifiCls;
-  setTxt("mqttPill", status.mqtt?t("mqttOn"):t("mqttOff"));
-  const mqttCls="pill "+(status.mqtt?"on":"off");
-  if($("mqttPill").className!==mqttCls) $("mqttPill").className=mqttCls;
-  setTxt("ipPill", status.ip||"--");
+  if(wifiEl){
+    if(wifiEl.className!==wifiCls) wifiEl.className=wifiCls;
+    if(wifiEl.getAttribute("title")!==wifiTitle) wifiEl.setAttribute("title", wifiTitle);
+    wifiEl.setAttribute("aria-label", wifiTitle);
+  }
+  const mqttErr=!!status.mqtt_enabled && !status.mqtt;
+  const mqttEl=$("mqttPill");
+  if(mqttEl){
+    setDisp(mqttEl, mqttErr?"inline-flex":"none");
+    if(mqttErr){
+      setTxt("mqttPill", t("mqttErr"));
+      if(mqttEl.className!=="pill off") mqttEl.className="pill off";
+    }
+  }
+  const whErr=!!status.webhook_error;
+  const whEl=$("whPill");
+  if(whEl){
+    setDisp(whEl, whErr?"inline-flex":"none");
+    if(whErr){
+      setTxt("whPill", t("whErr"));
+      if(whEl.className!=="pill off") whEl.className="pill off";
+    }
+  }
   const onEdit=pauseBackgroundPoll();
   if(!onEdit || startedOnEdit){
     setTxt("netIp", status.ip||"--");
@@ -1081,7 +1184,7 @@ function resetThresholdDefaults(){
 }
 async function saveLangUnits(ev){
   ev.preventDefault();
-  const body={ui_lang:$("ui_lang").value, temp_unit:$("temp_unit").value};
+  const body={ui_lang:$("ui_lang").value, temp_unit:$("temp_unit").value, device_name:$("device_name").value};
   const ok=await postSettings(body,"langMsg");
   if(ok){
     applyI18n();
@@ -1096,9 +1199,20 @@ function saveNet(ev){ev.preventDefault();postSettings({
 },"netMsg")}
 function saveAuth(ev){ev.preventDefault();
   const body={web_user:$("web_user").value};
-  if($("web_clear").checked) body.web_password_clear=true;
+  if($("web_clear") && $("web_clear").checked) body.web_password_clear=true;
   else if($("web_password").value) body.web_password=$("web_password").value;
   postSettings(body,"authMsg");
+}
+function openFactoryReset(){ $("resetModal").classList.add("show"); }
+function closeFactoryReset(){ $("resetModal").classList.remove("show"); }
+async function confirmFactoryReset(){
+  closeFactoryReset();
+  $("resetMsg").textContent=t("resetting");
+  try{
+    const r=await fetch("/api/factory-reset",{method:"POST"});
+    if(!r.ok){ $("resetMsg").textContent=t("resetFail"); return; }
+    $("resetMsg").textContent=t("resetting");
+  }catch(e){ $("resetMsg").textContent=t("resetting"); }
 }
 function saveMqtt(ev){ev.preventDefault();
   const body={mqtt_enabled:$("mqtt_enabled").value==="1",mqtt_host:$("mqtt_host").value,mqtt_port:+$("mqtt_port").value||1883,mqtt_user:$("mqtt_user").value};
@@ -1177,7 +1291,8 @@ async function pollWifi(){
     const s=await fetch("/api/wifi/status").then(r=>r.json());
     if(s.state==="connecting"){setBanner("wait", t("connecting")); continue;}
     if(s.state==="connected"){
-      setBanner("ok",`${t("connected")}${s.ip}<br>${t("openUi")}<a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);
+      const host=mdnsHost(settings.device_name||status.device_name);
+      setBanner("ok",`${t("connected")}${s.ip}<br>${t("openUi")}<a href="http://${host}.local/" style="color:#dcfce7">http://${host}.local/</a>`);
       return;
     }
     if(s.state==="failed"){setBanner("bad", t("wifiFail")+(s.reason||"unknown error")+t("retryAp")); return;}
@@ -1240,7 +1355,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.3.1</p>
+<p>Firmware v2.4.0</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
