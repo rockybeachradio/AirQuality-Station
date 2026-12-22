@@ -1,0 +1,479 @@
+#pragma once
+
+#include <Arduino.h>
+
+static const char INDEX_HTML[] PROGMEM = R"HTML(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AirQuality Station</title>
+<style>
+:root{--bg:#0b1220;--card:#152033;--line:#24344d;--txt:#e8eef8;--mut:#93a4bd;--acc:#3b82f6;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{position:sticky;top:0;z-index:5;background:#10192b;border-bottom:1px solid var(--line);padding:12px 16px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{margin:0;font-size:1.15rem} .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:.78rem;padding:4px 8px;border-radius:999px;background:#1d2b44;color:var(--mut)}
+.pill.on{color:#bbf7d0;background:#14532d}.pill.off{color:#fecaca;background:#7f1d1d}
+nav{display:flex;gap:8px;margin-top:10px}
+nav button{flex:1;border:0;border-radius:10px;padding:10px;background:#1d2b44;color:var(--txt);font-weight:700;cursor:pointer}
+nav button.act{background:var(--acc)}
+main{padding:16px;max-width:1100px;margin:auto}
+.tab{display:none}.tab.act{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:1rem}
+.lbl{color:var(--mut);font-size:.8rem}.val{font-size:1.7rem;font-weight:800;margin:4px 0}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:.78rem;margin-top:6px}
+.badge{font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
+.ok{background:#14532d;color:#bbf7d0}.alert{background:#7f1d1d;color:#fecaca}
+svg{width:100%;height:64px;display:block;margin-top:8px;background:#0e1728;border-radius:8px}
+label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
+input,select,button.btn{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--txt)}
+button.btn{cursor:pointer;background:var(--acc);border:0;font-weight:700;margin-top:10px}
+button.sec{background:#1d2b44}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.banner{display:none;margin:10px 0;padding:10px 12px;border-radius:10px;font-weight:600}
+.banner.show{display:block}.banner.ok{background:#14532d;color:#dcfce7}.banner.bad{background:#7f1d1d;color:#fee2e2}.banner.wait{background:#1e3a5f;color:#dbeafe}
+.drop{border:1.5px dashed #3b82f6;border-radius:12px;padding:18px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.hl{background:#13233d}
+.bar{height:8px;background:#0e1728;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;width:0;background:var(--acc)}
+.fwver{font-size:1.15rem;font-weight:800;margin:0 0 12px}
+small{color:var(--mut)}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>AirQuality Station</h1>
+    <div class="pills">
+      <span class="pill" id="wifiPill">Wi-Fi</span>
+      <span class="pill" id="mqttPill">MQTT</span>
+      <span class="pill" id="ipPill">--</span>
+      <button class="btn" style="width:auto;margin:0;padding:8px 12px" onclick="refreshEpd()">Refresh E-Paper</button>
+    </div>
+  </div>
+  <nav>
+    <button id="tabAq" class="act" onclick="showTab('aq')">AirQuality</button>
+    <button id="tabSet" onclick="showTab('set')">Settings</button>
+  </nav>
+</header>
+<main>
+  <section id="aq" class="tab act">
+    <div class="grid" id="cards"></div>
+    <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()">Export 24h CSV</button></p>
+  </section>
+  <section id="set" class="tab">
+    <div class="grid">
+      <form class="card" onsubmit="saveThresholds(event)">
+        <h2>Thresholds (Grenzwerte)</h2>
+        <div class="row">
+          <div><label>Temp min °C</label><input id="temp_min" type="number" step="0.1"></div>
+          <div><label>Temp max °C</label><input id="temp_max" type="number" step="0.1"></div>
+        </div>
+        <div class="row">
+          <div><label>Humidity min %</label><input id="humidity_min" type="number" step="0.1"></div>
+          <div><label>Humidity max %</label><input id="humidity_max" type="number" step="0.1"></div>
+        </div>
+        <div class="row">
+          <div><label>VOC max</label><input id="voc_max" type="number" step="1"></div>
+          <div><label>NOx max</label><input id="nox_max" type="number" step="1"></div>
+        </div>
+        <div class="row">
+          <div><label>PM1.0 max</label><input id="pm1_max" type="number" step="0.1"></div>
+          <div><label>PM2.5 max</label><input id="pm25_max" type="number" step="0.1"></div>
+        </div>
+        <div class="row">
+          <div><label>PM4.0 max</label><input id="pm4_max" type="number" step="0.1"></div>
+          <div><label>PM10 max</label><input id="pm10_max" type="number" step="0.1"></div>
+        </div>
+        <label>Hysteresis (%)</label>
+        <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
+        <button class="btn" type="submit">Save thresholds</button>
+        <small id="thMsg"></small>
+      </form>
+
+      <form class="card" id="wifiForm" onsubmit="saveWifi(event)">
+        <h2>Wi-Fi Settings</h2>
+        <label>Network</label>
+        <select id="ssidSel" onchange="onSsidSel()"></select>
+        <button class="btn sec" type="button" onclick="scanWifi()">Rescan</button>
+        <div id="manualWrap" style="display:none">
+          <label>Manual SSID</label>
+        </div>
+        <label>SSID / Username</label>
+        <input type="text" name="username" id="wifi_ssid" autocomplete="username" autocapitalize="off" spellcheck="false">
+        <label>Password</label>
+        <input type="password" name="password" id="wifi_password" autocomplete="current-password" placeholder="unchanged if empty">
+        <div class="banner wait" id="wifiBanner"></div>
+        <button class="btn" type="submit">Save Wi-Fi</button>
+      </form>
+
+      <form class="card" onsubmit="saveNet(event)">
+        <h2>IP / Network Settings</h2>
+        <div class="meta"><span>IP</span><b id="netIp">--</b></div>
+        <div class="meta"><span>MAC</span><b id="netMac">--</b></div>
+        <div class="meta"><span>RSSI</span><b id="netRssi">--</b></div>
+        <div class="meta"><span>mDNS</span><b>airquality-station.local</b></div>
+        <label>Addressing</label>
+        <select id="use_dhcp" onchange="toggleStatic()"><option value="1">DHCP</option><option value="0">Static IP</option></select>
+        <div id="staticBox">
+          <div class="row">
+            <div><label>IP</label><input id="static_ip" placeholder="192.168.1.50"></div>
+            <div><label>Gateway</label><input id="gateway" placeholder="192.168.1.1"></div>
+          </div>
+          <div class="row">
+            <div><label>Subnet</label><input id="subnet" placeholder="255.255.255.0"></div>
+            <div><label>DNS</label><input id="dns" placeholder="192.168.1.1"></div>
+          </div>
+        </div>
+        <button class="btn" type="submit">Save network</button>
+        <small id="netMsg"></small>
+      </form>
+
+      <form class="card" onsubmit="saveAuth(event)">
+        <h2>WebUI Security</h2>
+        <label>Username</label>
+        <input id="web_user" autocomplete="username">
+        <label>Password</label>
+        <input id="web_password" type="password" autocomplete="new-password" placeholder="empty keeps current; blank+save with clear">
+        <label><input type="checkbox" id="web_clear" style="width:auto"> Disable password protection</label>
+        <button class="btn" type="submit">Save security</button>
+        <small id="authMsg"></small>
+      </form>
+
+      <form class="card" onsubmit="saveMqtt(event)">
+        <h2>MQTT Settings (Home Assistant)</h2>
+        <label>Enable</label>
+        <select id="mqtt_enabled"><option value="0">Off</option><option value="1">On</option></select>
+        <label>Broker</label><input id="mqtt_host">
+        <div class="row">
+          <div><label>Port</label><input id="mqtt_port" type="number"></div>
+          <div><label>Username</label><input id="mqtt_user"></div>
+        </div>
+        <label>Password</label><input id="mqtt_password" type="password" placeholder="unchanged if empty">
+        <button class="btn" type="submit">Save MQTT</button>
+        <small id="mqttMsg"></small>
+      </form>
+
+      <form class="card" onsubmit="saveWebhook(event)">
+        <h2>Webhook Settings (Homey Pro)</h2>
+        <label>Enable</label>
+        <select id="webhook_enabled"><option value="0">Off</option><option value="1">On</option></select>
+        <label>URL</label><input id="webhook_url">
+        <label>Interval (seconds)</label><input id="webhook_interval" type="number" min="10" max="3600">
+        <button class="btn" type="submit">Save webhook</button>
+        <small id="whMsg"></small>
+      </form>
+
+      <form class="card" onsubmit="saveDisplay(event)">
+        <h2>Display &amp; Calibration</h2>
+        <label>Temperature software offset (°C)</label>
+        <input id="temp_offset" type="number" step="0.1" min="-10" max="10">
+        <label>Full-refresh interval (updates)</label>
+        <input id="full_refresh_every" type="number" min="1" max="120">
+        <label>Automatic SEN55 fan cleaning</label>
+        <select id="fan_auto_clean"><option value="1">On (every 7 days)</option><option value="0">Off</option></select>
+        <button class="btn" type="submit">Save display</button>
+        <button class="btn sec" type="button" onclick="cleanFan()">Clean SEN55 Fan Now</button>
+        <small id="dispMsg"></small>
+      </form>
+
+      <div class="card">
+        <h2>Configuration Backup</h2>
+        <button class="btn" type="button" onclick="exportConfig()">Export Config (JSON)</button>
+        <label>Import Config (JSON)</label>
+        <input type="file" id="cfgFile" accept=".json,application/json">
+        <button class="btn sec" type="button" onclick="importConfig()">Import Config (JSON)</button>
+        <small id="cfgMsg"></small>
+      </div>
+
+      <div class="card">
+        <h2>Firmware Update (OTA)</h2>
+        <div class="fwver" id="otaVer">Current Version: --</div>
+        <button class="btn" type="button" onclick="checkGithubOta()">Check for Update on GitHub</button>
+        <small id="ghOtaMsg">GitHub release status will appear here.</small>
+        <div id="ghUpdateBox" style="display:none;margin-top:10px">
+          <div class="fwver" id="otaLatest">Update available: --</div>
+          <button class="btn" type="button" onclick="installGithubOta()">Update Now</button>
+        </div>
+        <div class="bar"><i id="ghOtaBar"></i></div>
+        <p class="lbl" style="margin-top:14px">Manual firmware.ota.bin upload</p>
+        <div class="drop" id="drop" onclick="fw.click()">Drop firmware.ota.bin here or click to choose</div>
+        <input type="file" id="fw" accept=".bin" hidden>
+        <div class="bar"><i id="otaBar"></i></div>
+        <small id="otaMsg">Select a firmware.ota.bin image to upload.</small>
+        <button class="btn" type="button" onclick="uploadFw()">Upload firmware</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const METRICS=[
+  {k:"temperature",l:"Temperature",u:"°C",d:1,lo:"temp_min",hi:"temp_max"},
+  {k:"humidity",l:"Humidity",u:"%",d:0,lo:"humidity_min",hi:"humidity_max"},
+  {k:"voc",l:"VOC Index",u:"",d:0,hi:"voc_max"},
+  {k:"nox",l:"NOx Index",u:"",d:0,hi:"nox_max"},
+  {k:"pm1",l:"PM1.0",u:"µg/m³",d:1,hi:"pm1_max"},
+  {k:"pm25",l:"PM2.5",u:"µg/m³",d:1,hi:"pm25_max"},
+  {k:"pm4",l:"PM4.0",u:"µg/m³",d:1,hi:"pm4_max"},
+  {k:"pm10",l:"PM10",u:"µg/m³",d:1,hi:"pm10_max"}
+];
+let status={}, settings={}, history=[], otaFile=null, apTabApplied=false;
+const $=id=>document.getElementById(id);
+function fmt(v,d){return (v===null||v===undefined||Number.isNaN(v))?"--":Number(v).toFixed(d)}
+function showTab(id){
+  $("aq").classList.toggle("act",id==="aq");
+  $("set").classList.toggle("act",id==="set");
+  $("tabAq").classList.toggle("act",id==="aq");
+  $("tabSet").classList.toggle("act",id==="set");
+}
+function alertFor(m,v){
+  if(status.alerts && typeof status.alerts[m.k==="temperature"?"temp":m.k]==="boolean"){
+    const key=m.k==="temperature"?"temp":m.k;
+    return !!status.alerts[key];
+  }
+  if(v===null||v===undefined||Number.isNaN(v)) return false;
+  const th=status.thresholds||settings;
+  if(m.lo && v<th[m.lo]) return true;
+  if(m.hi && v<th[m.hi]) return true;
+  return false;
+}
+function seriesOf(key){return history.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
+function minMax(arr){
+  if(!arr.length) return ["--","--"];
+  return [Math.min(...arr), Math.max(...arr)];
+}
+function chart(key,m){
+  const w=280,h=64,p=4;
+  const vals=history.map(s=>s[key]);
+  const nums=vals.filter(v=>v!==null&&v!==undefined&&!Number.isNaN(Number(v))).map(Number);
+  if(nums.length<2) return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
+  let lo=Math.min(...nums), hi=Math.max(...nums);
+  const lines=[];
+  if(m.lo && settings[m.lo]!=null){lines.push(Number(settings[m.lo])); lo=Math.min(lo,settings[m.lo]); hi=Math.max(hi,settings[m.lo]);}
+  if(m.hi && settings[m.hi]!=null){lines.push(Number(settings[m.hi])); lo=Math.min(lo,settings[m.hi]); hi=Math.max(hi,settings[m.hi]);}
+  if(hi-lo<0.1) hi=lo+0.1;
+  const xy=i=>{
+    const v=Number(vals[i]);
+    const x=p+i*(w-2*p)/(vals.length-1);
+    const y=h-p-((v-lo)/(hi-lo))*(h-2*p);
+    return [x,y,v];
+  };
+  let d="";
+  vals.forEach((v,i)=>{
+    if(v===null||v===undefined||Number.isNaN(Number(v))) return;
+    const [x,y]=xy(i);
+    d+=(d?" L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+  });
+  const dashes=lines.map(t=>{
+    const y=h-p-((t-lo)/(hi-lo))*(h-2*p);
+    return `<line x1="${p}" y1="${y.toFixed(1)}" x2="${w-p}" y2="${y.toFixed(1)}" stroke="#f59e0b" stroke-dasharray="4 3" stroke-width="1"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${w} ${h}">${dashes}<path d="${d}" fill="none" stroke="#60a5fa" stroke-width="1.8"/></svg>`;
+}
+function renderCards(){
+  $("cards").innerHTML=METRICS.map(m=>{
+    const v=status[m.k];
+    const bad=alertFor(m,v);
+    const mm=minMax(seriesOf(m.k));
+    return `<div class="card"><div class="lbl">${m.l}</div>
+      <div class="val">${fmt(v,m.d)} <small>${m.u}</small></div>
+      <span class="badge ${bad?"alert":"ok"}">${bad?"Alert":"OK"}</span>
+      ${chart(m.k,m)}
+      <div class="meta"><span>24h min ${fmt(mm[0],m.d)}</span><span>24h max ${fmt(mm[1],m.d)}</span></div></div>`;
+  }).join("");
+}
+function fillSettings(){
+  const ids=["temp_min","temp_max","humidity_min","humidity_max","voc_max","nox_max","pm1_max","pm25_max","pm4_max","pm10_max",
+    "hysteresis_pct","mqtt_host","mqtt_port","mqtt_user","webhook_url","webhook_interval","temp_offset","full_refresh_every",
+    "static_ip","gateway","subnet","dns","web_user"];
+  ids.forEach(k=>{if($(k)&&settings[k]!=null)$(k).value=settings[k]});
+  $("mqtt_enabled").value=settings.mqtt_enabled?"1":"0";
+  $("webhook_enabled").value=settings.webhook_enabled?"1":"0";
+  $("use_dhcp").value=settings.use_dhcp?"1":"0";
+  $("fan_auto_clean").value=settings.fan_auto_clean?"1":"0";
+  $("wifi_ssid").value=settings.wifi_ssid||"";
+  toggleStatic();
+}
+function toggleStatic(){$("staticBox").style.display=$("use_dhcp").value==="1"?"none":"block"}
+async function loadStatus(){
+  status=await fetch("/api/status").then(r=>r.json());
+  $("wifiPill").textContent=status.wifi?"Wi-Fi":(status.ap?"AP":"Offline");
+  $("wifiPill").className="pill "+(status.wifi?"on":"off");
+  $("mqttPill").textContent=status.mqtt?"MQTT on":"MQTT off";
+  $("mqttPill").className="pill "+(status.mqtt?"on":"off");
+  $("ipPill").textContent=status.ip||"--";
+  $("netIp").textContent=status.ip||"--";
+  $("netMac").textContent=status.mac||"--";
+  $("netRssi").textContent=(status.rssi??"--")+" dBm";
+  const ver=String(status.firmware||"").replace(/^v/,"");
+  $("otaVer").textContent="Current Version: v"+(ver||"--");
+  renderGithubOta(status.ota||{});
+  if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
+  renderCards();
+}
+function renderGithubOta(ota){
+  const latest=String(ota.latest_version||"").replace(/^v/,"");
+  if(ota.updating){
+    $("ghOtaMsg").textContent="Downloading and flashing "+(ota.progress||0)+"% — device will reboot when finished.";
+    $("ghOtaBar").style.width=(ota.progress||0)+"%";
+    $("ghUpdateBox").style.display="block";
+    if(latest) $("otaLatest").textContent="Update available: v"+latest;
+    return;
+  }
+  if(ota.checking){$("ghOtaMsg").textContent="Checking..."; return;}
+  if(ota.error){$("ghOtaMsg").textContent=ota.error; $("ghUpdateBox").style.display="none"; return;}
+  if(ota.update_available){
+    $("ghOtaMsg").textContent="Update available";
+    $("otaLatest").textContent="Update available: v"+(latest||"--");
+    $("ghUpdateBox").style.display="block";
+    $("ghOtaBar").style.width="0";
+    return;
+  }
+  $("ghUpdateBox").style.display="none";
+  $("ghOtaBar").style.width="0";
+  if(ota.latest_version) $("ghOtaMsg").textContent="Up to date";
+}
+async function checkGithubOta(){
+  $("ghOtaMsg").textContent="Checking...";
+  const r=await fetch("/api/ota/check",{method:"POST"});
+  if(!r.ok){$("ghOtaMsg").textContent="Check failed"; return;}
+  for(let i=0;i<20;i++){
+    await new Promise(res=>setTimeout(res,500));
+    await loadStatus();
+    if(!(status.ota&&status.ota.checking)) break;
+  }
+}
+async function installGithubOta(){
+  $("ghOtaMsg").textContent="Starting GitHub update…";
+  const r=await fetch("/api/ota/install",{method:"POST"});
+  if(!r.ok){$("ghOtaMsg").textContent="Update could not start"; return;}
+  $("ghOtaMsg").textContent="Downloading and flashing — device will reboot when finished.";
+}
+async function loadSettings(){
+  settings=await fetch("/api/settings").then(r=>r.json());
+  fillSettings();
+  renderCards();
+}
+async function loadHistory(){
+  const h=await fetch("/api/history").then(r=>r.json());
+  history=h.samples||[];
+  renderCards();
+}
+async function postSettings(body, msgId){
+  const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(msgId) $(msgId).textContent=r.ok?"Saved":"Save failed";
+  if(r.ok) await loadSettings();
+  return r.ok;
+}
+function saveThresholds(ev){ev.preventDefault();postSettings({
+  temp_min:+$("temp_min").value,temp_max:+$("temp_max").value,
+  humidity_min:+$("humidity_min").value,humidity_max:+$("humidity_max").value,
+  voc_max:+$("voc_max").value,nox_max:+$("nox_max").value,
+  pm1_max:+$("pm1_max").value,pm25_max:+$("pm25_max").value,pm4_max:+$("pm4_max").value,pm10_max:+$("pm10_max").value,
+  hysteresis_pct:+$("hysteresis_pct").value||0
+},"thMsg")}
+function saveNet(ev){ev.preventDefault();postSettings({
+  use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value
+},"netMsg")}
+function saveAuth(ev){ev.preventDefault();
+  const body={web_user:$("web_user").value};
+  if($("web_clear").checked) body.web_password="";
+  else if($("web_password").value) body.web_password=$("web_password").value;
+  postSettings(body,"authMsg");
+}
+function saveMqtt(ev){ev.preventDefault();
+  const body={mqtt_enabled:$("mqtt_enabled").value==="1",mqtt_host:$("mqtt_host").value,mqtt_port:+$("mqtt_port").value||1883,mqtt_user:$("mqtt_user").value};
+  if($("mqtt_password").value) body.mqtt_password=$("mqtt_password").value;
+  postSettings(body,"mqttMsg");
+}
+function saveWebhook(ev){ev.preventDefault();postSettings({
+  webhook_enabled:$("webhook_enabled").value==="1",webhook_url:$("webhook_url").value,webhook_interval:+$("webhook_interval").value||60
+},"whMsg")}
+function saveDisplay(ev){ev.preventDefault();postSettings({
+  temp_offset:+$("temp_offset").value||0,full_refresh_every:+$("full_refresh_every").value||30,
+  fan_auto_clean:$("fan_auto_clean").value==="1"
+},"dispMsg")}
+async function cleanFan(){
+  const r=await fetch("/api/sen55/clean",{method:"POST"});
+  $("dispMsg").textContent=r.ok?"SEN55 fan cleaning started":"Fan clean failed";
+}
+function exportCsv(){location.href="/api/history.csv"}
+function exportConfig(){location.href="/api/config/export"}
+async function importConfig(){
+  const f=$("cfgFile").files[0];
+  if(!f){$("cfgMsg").textContent="Choose a JSON backup first."; return;}
+  const text=await f.text();
+  const r=await fetch("/api/config/import",{method:"POST",headers:{"Content-Type":"application/json"},body:text});
+  $("cfgMsg").textContent=r.ok?"Config imported":"Import failed";
+  if(r.ok) await loadSettings();
+}
+function onSsidSel(){
+  const v=$("ssidSel").value;
+  if(v==="__manual__"){$("manualWrap").style.display="block";$("wifi_ssid").focus();}
+  else {$("manualWrap").style.display="none"; if(v) $("wifi_ssid").value=v;}
+}
+function rssiBars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
+async function scanWifi(){
+  $("ssidSel").innerHTML="<option>Scanning…</option>";
+  try{
+    const nets=await fetch("/api/wifi/scan").then(r=>r.json());
+    const cur=$("wifi_ssid").value;
+    let html=nets.map(n=>`<option value="${n.ssid.replace(/"/g,"&quot;")}">${n.ssid}  ${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
+    html+=`<option value="__manual__">Manual SSID...</option>`;
+    $("ssidSel").innerHTML=html||`<option value="__manual__">Manual SSID...</option>`;
+    if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
+    else if(cur){$("ssidSel").value="__manual__";$("manualWrap").style.display="block";}
+  }catch(e){$("ssidSel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;}
+}
+function setBanner(cls,text){
+  const b=$("wifiBanner"); b.className="banner show "+cls; b.innerHTML=text;
+}
+async function pollWifi(){
+  for(let i=0;i<20;i++){
+    await new Promise(r=>setTimeout(r,1000));
+    const s=await fetch("/api/wifi/status").then(r=>r.json());
+    if(s.state==="connecting"){setBanner("wait","Connecting to Wi-Fi…"); continue;}
+    if(s.state==="connected"){
+      setBanner("ok",`Connected. LAN IP ${s.ip}<br>Open <a href="http://airquality-station.local/" style="color:#dcfce7">http://airquality-station.local/</a>`);
+      return;
+    }
+    if(s.state==="failed"){setBanner("bad","Wi-Fi failed: "+(s.reason||"unknown error")+". AP stays on so you can retry."); return;}
+  }
+  setBanner("bad","Wi-Fi test timed out. AP stays on so you can retry.");
+}
+async function saveWifi(ev){
+  ev.preventDefault();
+  const body={wifi_ssid:$("wifi_ssid").value};
+  if($("wifi_password").value) body.wifi_password=$("wifi_password").value;
+  setBanner("wait","Saving and testing Wi-Fi…");
+  const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok){setBanner("bad","Save failed"); return;}
+  pollWifi();
+}
+async function refreshEpd(){await fetch("/api/refresh",{method:"POST"});}
+const drop=$("drop"), fw=$("fw");
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("hl")};
+drop.ondragleave=()=>drop.classList.remove("hl");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("hl"); if(e.dataTransfer.files[0]){otaFile=e.dataTransfer.files[0]; $("otaMsg").textContent=otaFile.name;}};
+fw.onchange=()=>{if(fw.files[0]){otaFile=fw.files[0]; $("otaMsg").textContent=otaFile.name;}};
+function uploadFw(){
+  const f=otaFile||fw.files[0]; if(!f){$("otaMsg").textContent="Choose firmware.ota.bin first."; return;}
+  const xhr=new XMLHttpRequest();
+  xhr.open("POST","/update");
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){$("otaBar").style.width=(e.loaded/e.total*100)+"%"; $("otaMsg").textContent="Uploading "+Math.round(e.loaded/e.total*100)+"%";}};
+  xhr.onload=()=>{$("otaMsg").textContent=xhr.responseText||("HTTP "+xhr.status)};
+  xhr.onerror=()=>{$("otaMsg").textContent="Upload failed"};
+  const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
+}
+loadStatus(); loadSettings(); loadHistory(); scanWifi();
+setInterval(loadStatus,5000); setInterval(loadHistory,60000);
+</script>
+</body>
+</html>
+)HTML";

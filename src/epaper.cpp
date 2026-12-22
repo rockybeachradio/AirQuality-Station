@@ -7,10 +7,13 @@
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <gdey/GxEPD2_420_GDEY042T81.h>
 #include <math.h>
+#include <qrcode.h>
 #include <string.h>
 
+#include "alerts.h"
 #include "config.h"
 #include "history.h"
+#include "ota_updater.h"
 #include "settings.h"
 #include "wifi_portal.h"
 
@@ -38,6 +41,24 @@ static void formatValue(char *buf, size_t len, float v, int decimals) {
     snprintf(buf, len, "%.0f", v);
   } else {
     snprintf(buf, len, "%.1f", v);
+  }
+}
+
+static void drawQr(int16_t x, int16_t y, int16_t scale, const char *text) {
+  QRCode qrcode;
+  uint8_t buf[qrcode_getBufferSize(3)];
+  if (qrcode_initText(&qrcode, buf, 3, ECC_LOW, text) != 0) {
+    return;
+  }
+  int16_t dim = (int16_t)qrcode.size * scale;
+  g_display.fillRect(x - 2, y - 2, dim + 4, dim + 4, GxEPD_WHITE);
+  g_display.drawRect(x - 2, y - 2, dim + 4, dim + 4, GxEPD_BLACK);
+  for (uint8_t qy = 0; qy < qrcode.size; qy++) {
+    for (uint8_t qx = 0; qx < qrcode.size; qx++) {
+      if (qrcode_getModule(&qrcode, qx, qy)) {
+        g_display.fillRect(x + qx * scale, y + qy * scale, scale, scale, GxEPD_BLACK);
+      }
+    }
   }
 }
 
@@ -88,60 +109,116 @@ static void drawSparkline(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t ch
   }
 }
 
+static void drawWarningTriangle(int16_t x, int16_t y) {
+  g_display.fillTriangle(x + 9, y, x, y + 18, x + 18, y + 18, GxEPD_BLACK);
+  g_display.fillTriangle(x + 9, y + 3, x + 3, y + 16, x + 15, y + 16, GxEPD_WHITE);
+  g_display.setFont(&FreeSansBold9pt7b);
+  g_display.setTextColor(GxEPD_BLACK);
+  g_display.setCursor(x + 6, y + 15);
+  g_display.print("!");
+}
+
+static void drawUpdateIcon(int16_t x, int16_t y) {
+  g_display.drawRect(x, y + 12, 14, 6, GxEPD_BLACK);
+  g_display.drawFastVLine(x + 6, y, 10, GxEPD_BLACK);
+  g_display.drawFastVLine(x + 7, y, 10, GxEPD_BLACK);
+  g_display.fillTriangle(x + 2, y + 8, x + 11, y + 8, x + 6, y + 14, GxEPD_BLACK);
+}
+
+static void drawWifiIcon(int16_t cx, int16_t cy, bool connected, int8_t rssi) {
+  g_display.fillCircle(cx, cy + 7, 2, GxEPD_BLACK);
+  int bars = 0;
+  if (connected) {
+    if (rssi >= -55) {
+      bars = 3;
+    } else if (rssi >= -67) {
+      bars = 2;
+    } else {
+      bars = 1;
+    }
+  }
+  if (bars >= 1) {
+    g_display.drawCircleHelper(cx, cy + 7, 6, 0x1 | 0x2, GxEPD_BLACK);
+  }
+  if (bars >= 2) {
+    g_display.drawCircleHelper(cx, cy + 7, 10, 0x1 | 0x2, GxEPD_BLACK);
+  }
+  if (bars >= 3) {
+    g_display.drawCircleHelper(cx, cy + 7, 14, 0x1 | 0x2, GxEPD_BLACK);
+  }
+  if (!connected) {
+    g_display.drawCircleHelper(cx, cy + 7, 6, 0x1 | 0x2, GxEPD_BLACK);
+    g_display.drawCircleHelper(cx, cy + 7, 10, 0x1 | 0x2, GxEPD_BLACK);
+    g_display.drawLine(cx - 10, cy - 6, cx + 10, cy + 10, GxEPD_BLACK);
+    g_display.drawLine(cx - 9, cy - 6, cx + 11, cy + 10, GxEPD_BLACK);
+  }
+}
+
 static void drawMetricRow(int16_t y, const char *label, float value, int decimals, const char *unit,
-                          uint8_t channel) {
+                          uint8_t channel, bool alert) {
   char val[16];
   formatValue(val, sizeof(val), value, decimals);
   g_display.setFont(&FreeSansBold9pt7b);
-  g_display.setCursor(6, y + 16);
+  g_display.setTextColor(GxEPD_BLACK);
+  g_display.setCursor(6, y + 18);
   g_display.print(label);
-  g_display.setCursor(78, y + 16);
-  g_display.print(val);
+
+  int16_t vx = 78;
+  int16_t baseline = y + 18;
+  if (alert && !isnan(value)) {
+    int16_t x1 = 0;
+    int16_t y1 = 0;
+    uint16_t tw = 0;
+    uint16_t th = 0;
+    g_display.getTextBounds(val, vx, baseline, &x1, &y1, &tw, &th);
+    g_display.fillRoundRect(x1 - 4, y1 - 2, tw + 8, th + 5, 3, GxEPD_BLACK);
+    g_display.setTextColor(GxEPD_WHITE);
+    g_display.setCursor(vx, baseline);
+    g_display.print(val);
+    g_display.setTextColor(GxEPD_BLACK);
+  } else {
+    g_display.setCursor(vx, baseline);
+    g_display.print(val);
+  }
+
   if (unit && unit[0]) {
-    g_display.setCursor(128, y + 16);
+    g_display.setCursor(132, baseline);
     g_display.print(unit);
   }
-  drawSparkline(200, y, 194, 26, channel);
+  drawSparkline(kGraphOriginX, y, 194, 28, channel);
 }
 
 static void renderDashboard(const AppState &st) {
   char line[kLineBufBytes];
+  AlertFlags alerts = alertsSnapshot();
   g_display.fillScreen(GxEPD_WHITE);
   g_display.setTextColor(GxEPD_BLACK);
 
-  wifiFormatTime(line, sizeof(line), "%a  %d %b %Y");
-  g_display.setFont(&FreeSansBold9pt7b);
-  g_display.setCursor(8, 16);
-  g_display.print(line[0] ? line : "Waiting for NTP");
+  const SensorReadings &r = st.readings;
+  if (r.valid && alerts.any) {
+    drawWarningTriangle(6, 4);
+  }
 
   wifiFormatTime(line, sizeof(line), "%H:%M");
   g_display.setFont(&FreeSansBold12pt7b);
-  g_display.setCursor(8, 38);
+  g_display.setCursor(kGraphOriginX, 22);
   g_display.print(line[0] ? line : "--:--");
 
-  g_display.setFont(&FreeSansBold9pt7b);
-  snprintf(line, sizeof(line), "%s  %s", st.wifi_connected ? "WiFi" : "AP/offline",
-           st.mqtt_connected ? "MQTT" : "");
-  g_display.setCursor(250, 16);
-  g_display.print(line);
-  snprintf(line, sizeof(line), "%s", st.ip);
-  g_display.setCursor(250, 34);
-  g_display.print(line);
+  if (otaUpdateAvailable()) {
+    drawUpdateIcon(348, 4);
+  }
+  drawWifiIcon(378, 8, st.wifi_connected, st.rssi);
 
-  const SensorReadings &r = st.readings;
-  drawMetricRow(48, "Temp", r.temperature, 1, "C", 5);
-  drawMetricRow(78, "RH", r.humidity, 0, "%", 4);
-  drawMetricRow(108, "VOC", r.voc, 0, "", 6);
-  drawMetricRow(138, "NOx", r.nox, 0, "", 7);
-  drawMetricRow(168, "PM1.0", r.pm1, 1, "", 0);
-  drawMetricRow(198, "PM2.5", r.pm25, 1, "", 1);
-  drawMetricRow(228, "PM4.0", r.pm4, 1, "", 2);
-  drawMetricRow(258, "PM10", r.pm10, 1, "", 3);
-
-  g_display.setFont();
-  g_display.setCursor(6, 292);
-  snprintf(line, sizeof(line), "v%s   24h trend", kFirmwareVersion);
-  g_display.print(line);
+  const int16_t row0 = 32;
+  const int16_t row_h = 33;
+  drawMetricRow(row0 + 0 * row_h, "Temp", r.temperature, 1, "C", 5, alerts.temp);
+  drawMetricRow(row0 + 1 * row_h, "RH", r.humidity, 0, "%", 4, alerts.humidity);
+  drawMetricRow(row0 + 2 * row_h, "VOC", r.voc, 0, "", 6, alerts.voc);
+  drawMetricRow(row0 + 3 * row_h, "NOx", r.nox, 0, "", 7, alerts.nox);
+  drawMetricRow(row0 + 4 * row_h, "PM1.0", r.pm1, 1, "", 0, alerts.pm1);
+  drawMetricRow(row0 + 5 * row_h, "PM2.5", r.pm25, 1, "", 1, alerts.pm25);
+  drawMetricRow(row0 + 6 * row_h, "PM4.0", r.pm4, 1, "", 2, alerts.pm4);
+  drawMetricRow(row0 + 7 * row_h, "PM10", r.pm10, 1, "", 3, alerts.pm10);
 }
 
 static void renderInfo(const AppState &st) {
@@ -189,6 +266,32 @@ static void renderInfo(const AppState &st) {
   row("Firmware", line);
   snprintf(line, sizeof(line), "%u samples", (unsigned)historyCount());
   row("History", line);
+
+  char url[64];
+  if (st.wifi_connected) {
+    snprintf(url, sizeof(url), "http://%s.local/", kMdnsName);
+  } else {
+    snprintf(url, sizeof(url), "http://%s/", st.ip[0] ? st.ip : "192.168.4.1");
+  }
+  drawQr(268, 48, 4, url);
+  g_display.setFont();
+  g_display.setCursor(268, 176);
+  g_display.print("WebUI QR");
+}
+
+static void renderWifiReset() {
+  g_display.fillScreen(GxEPD_WHITE);
+  g_display.setTextColor(GxEPD_BLACK);
+  g_display.setFont(&FreeSansBold12pt7b);
+  g_display.setCursor(16, 80);
+  g_display.print("Wi-Fi cleared");
+  g_display.setFont(&FreeSansBold9pt7b);
+  g_display.setCursor(16, 120);
+  g_display.print("Join AP: AirQuality-Station");
+  g_display.setCursor(16, 148);
+  g_display.print("Open the captive portal to");
+  g_display.setCursor(16, 172);
+  g_display.print("set up Wi-Fi again.");
 }
 
 static void renderCentered(const char *title) {
@@ -235,6 +338,9 @@ static void renderPage(DisplayPage page, bool full) {
       case DisplayPage::Reboot:
         renderCentered("Rebooting ...");
         break;
+      case DisplayPage::WifiReset:
+        renderWifiReset();
+        break;
     }
   } while (g_display.nextPage());
 
@@ -252,7 +358,6 @@ static void displayTask(void *arg) {
   DisplayRequest req{};
   for (;;) {
     if (xQueueReceive(g_queue, &req, pdMS_TO_TICKS(1000)) == pdTRUE) {
-      // Coalesce queued requests: keep the latest
       DisplayRequest newer{};
       while (xQueueReceive(g_queue, &newer, 0) == pdTRUE) {
         req = newer;
@@ -273,7 +378,6 @@ static void displayTask(void *arg) {
 bool epaperBegin() {
   SPI.begin(kPinEpdClk, -1, kPinEpdMosi, kPinEpdCs);
   g_display.epd2.selectSPI(SPI, SPISettings(kEpdSpiHz, MSBFIRST, SPI_MODE0));
-  // Waveshare boards need a short reset pulse
   g_display.init(115200, true, 2, false);
   g_display.setRotation(0);
   g_display.setTextColor(GxEPD_BLACK);

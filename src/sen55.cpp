@@ -51,7 +51,32 @@ bool sen55Begin() {
   return true;
 }
 
+bool sen55ApplyFanAutoClean(bool enabled) {
+  uint32_t interval = enabled ? kFanCleanIntervalS : 0;
+  uint16_t error = g_sen5x.setFanAutoCleaningInterval(interval);
+  if (error) {
+    logError("fan auto-clean interval", error);
+    return false;
+  }
+  Serial.printf("SEN55 fan auto-clean %s (interval %lu s)\n", enabled ? "on" : "off",
+                (unsigned long)interval);
+  return true;
+}
+
 bool sen55Ready() { return g_ready; }
+
+bool sen55StartFanCleaning() {
+  if (!g_ready) {
+    return false;
+  }
+  uint16_t error = g_sen5x.startFanCleaning();
+  if (error) {
+    logError("fan clean", error);
+    return false;
+  }
+  Serial.println("SEN55 fan cleaning started");
+  return true;
+}
 
 bool sen55Read(SensorReadings &out, float software_offset_c) {
   if (!g_ready) {

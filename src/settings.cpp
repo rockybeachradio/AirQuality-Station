@@ -8,13 +8,21 @@ static Preferences g_prefs;
 static Settings g_settings;
 static SemaphoreHandle_t g_mutex = nullptr;
 
+static float clampf(float v, float lo, float hi, float fallback) {
+  if (isnan(v)) {
+    return fallback;
+  }
+  if (v < lo) {
+    return lo;
+  }
+  if (v > hi) {
+    return hi;
+  }
+  return v;
+}
+
 static void clampSettings(Settings &s) {
-  if (isnan(s.temp_offset_c) || s.temp_offset_c < kMinTempOffsetC) {
-    s.temp_offset_c = kMinTempOffsetC;
-  }
-  if (s.temp_offset_c > kMaxTempOffsetC) {
-    s.temp_offset_c = kMaxTempOffsetC;
-  }
+  s.temp_offset_c = clampf(s.temp_offset_c, kMinTempOffsetC, kMaxTempOffsetC, kDefaultTempOffsetC);
   if (s.full_refresh_every < kMinFullRefreshEvery) {
     s.full_refresh_every = kDefaultFullRefreshEvery;
   }
@@ -24,6 +32,38 @@ static void clampSettings(Settings &s) {
   if (s.mqtt_port == 0) {
     s.mqtt_port = kDefaultMqttPort;
   }
+  if (s.webhook_interval_s < kMinWebhookIntervalS) {
+    s.webhook_interval_s = kDefaultWebhookIntervalS;
+  }
+  if (s.webhook_interval_s > kMaxWebhookIntervalS) {
+    s.webhook_interval_s = kMaxWebhookIntervalS;
+  }
+
+  s.temp_min = clampf(s.temp_min, -20.0f, 60.0f, kDefaultTempMin);
+  s.temp_max = clampf(s.temp_max, -20.0f, 60.0f, kDefaultTempMax);
+  if (s.temp_min > s.temp_max) {
+    float tmp = s.temp_min;
+    s.temp_min = s.temp_max;
+    s.temp_max = tmp;
+  }
+  s.humidity_min = clampf(s.humidity_min, 0.0f, 100.0f, kDefaultHumidityMin);
+  s.humidity_max = clampf(s.humidity_max, 0.0f, 100.0f, kDefaultHumidityMax);
+  if (s.humidity_min > s.humidity_max) {
+    float tmp = s.humidity_min;
+    s.humidity_min = s.humidity_max;
+    s.humidity_max = tmp;
+  }
+  s.voc_max = clampf(s.voc_max, 1.0f, 500.0f, kDefaultVocMax);
+  s.nox_max = clampf(s.nox_max, 1.0f, 500.0f, kDefaultNoxMax);
+  s.pm1_max = clampf(s.pm1_max, 0.0f, 1000.0f, kDefaultPm1Max);
+  s.pm25_max = clampf(s.pm25_max, 0.0f, 1000.0f, kDefaultPm25Max);
+  s.pm4_max = clampf(s.pm4_max, 0.0f, 1000.0f, kDefaultPm4Max);
+  s.pm10_max = clampf(s.pm10_max, 0.0f, 1000.0f, kDefaultPm10Max);
+  s.hysteresis_pct = clampf(s.hysteresis_pct, kMinHysteresisPct, kMaxHysteresisPct, kDefaultHysteresisPct);
+
+  if (s.subnet[0] == '\0') {
+    strncpy(s.subnet, "255.255.255.0", sizeof(s.subnet) - 1);
+  }
 }
 
 static void loadDefaults(Settings &s) {
@@ -31,8 +71,23 @@ static void loadDefaults(Settings &s) {
   s.mqtt_enabled = false;
   s.mqtt_port = kDefaultMqttPort;
   s.webhook_enabled = false;
+  s.webhook_interval_s = kDefaultWebhookIntervalS;
   s.temp_offset_c = kDefaultTempOffsetC;
   s.full_refresh_every = kDefaultFullRefreshEvery;
+  s.temp_min = kDefaultTempMin;
+  s.temp_max = kDefaultTempMax;
+  s.humidity_min = kDefaultHumidityMin;
+  s.humidity_max = kDefaultHumidityMax;
+  s.voc_max = kDefaultVocMax;
+  s.nox_max = kDefaultNoxMax;
+  s.pm1_max = kDefaultPm1Max;
+  s.pm25_max = kDefaultPm25Max;
+  s.pm4_max = kDefaultPm4Max;
+  s.pm10_max = kDefaultPm10Max;
+  s.hysteresis_pct = kDefaultHysteresisPct;
+  s.fan_auto_clean = true;
+  s.use_dhcp = true;
+  strncpy(s.subnet, "255.255.255.0", sizeof(s.subnet) - 1);
 }
 
 void settingsInit() {
@@ -49,8 +104,32 @@ void settingsInit() {
   g_prefs.getString("mqtt_pass", g_settings.mqtt_password, sizeof(g_settings.mqtt_password));
   g_settings.webhook_enabled = g_prefs.getBool("wh_en", false);
   g_prefs.getString("wh_url", g_settings.webhook_url, sizeof(g_settings.webhook_url));
+  g_settings.webhook_interval_s = g_prefs.getUShort("wh_int", kDefaultWebhookIntervalS);
   g_settings.temp_offset_c = g_prefs.getFloat("temp_off", kDefaultTempOffsetC);
   g_settings.full_refresh_every = g_prefs.getUChar("full_every", kDefaultFullRefreshEvery);
+
+  g_settings.temp_min = g_prefs.getFloat("temp_min", kDefaultTempMin);
+  g_settings.temp_max = g_prefs.getFloat("temp_max", kDefaultTempMax);
+  g_settings.humidity_min = g_prefs.getFloat("hum_min", kDefaultHumidityMin);
+  g_settings.humidity_max = g_prefs.getFloat("hum_max", kDefaultHumidityMax);
+  g_settings.voc_max = g_prefs.getFloat("voc_max", kDefaultVocMax);
+  g_settings.nox_max = g_prefs.getFloat("nox_max", kDefaultNoxMax);
+  g_settings.pm1_max = g_prefs.getFloat("pm1_max", kDefaultPm1Max);
+  g_settings.pm25_max = g_prefs.getFloat("pm25_max", kDefaultPm25Max);
+  g_settings.pm4_max = g_prefs.getFloat("pm4_max", kDefaultPm4Max);
+  g_settings.pm10_max = g_prefs.getFloat("pm10_max", kDefaultPm10Max);
+  g_settings.hysteresis_pct = g_prefs.getFloat("hyst_pct", kDefaultHysteresisPct);
+  g_settings.fan_auto_clean = g_prefs.getBool("fan_auto_clean", true);
+
+  g_settings.use_dhcp = g_prefs.getBool("use_dhcp", true);
+  g_prefs.getString("static_ip", g_settings.static_ip, sizeof(g_settings.static_ip));
+  g_prefs.getString("gateway", g_settings.gateway, sizeof(g_settings.gateway));
+  if (g_prefs.isKey("subnet")) {
+    g_prefs.getString("subnet", g_settings.subnet, sizeof(g_settings.subnet));
+  }
+  g_prefs.getString("dns", g_settings.dns, sizeof(g_settings.dns));
+  g_prefs.getString("web_user", g_settings.web_user, sizeof(g_settings.web_user));
+  g_prefs.getString("web_pass", g_settings.web_password, sizeof(g_settings.web_password));
   clampSettings(g_settings);
 }
 
@@ -77,8 +156,28 @@ void settingsSave(const Settings &in) {
   g_prefs.putString("mqtt_pass", s.mqtt_password);
   g_prefs.putBool("wh_en", s.webhook_enabled);
   g_prefs.putString("wh_url", s.webhook_url);
+  g_prefs.putUShort("wh_int", s.webhook_interval_s);
   g_prefs.putFloat("temp_off", s.temp_offset_c);
   g_prefs.putUChar("full_every", s.full_refresh_every);
+  g_prefs.putFloat("temp_min", s.temp_min);
+  g_prefs.putFloat("temp_max", s.temp_max);
+  g_prefs.putFloat("hum_min", s.humidity_min);
+  g_prefs.putFloat("hum_max", s.humidity_max);
+  g_prefs.putFloat("voc_max", s.voc_max);
+  g_prefs.putFloat("nox_max", s.nox_max);
+  g_prefs.putFloat("pm1_max", s.pm1_max);
+  g_prefs.putFloat("pm25_max", s.pm25_max);
+  g_prefs.putFloat("pm4_max", s.pm4_max);
+  g_prefs.putFloat("pm10_max", s.pm10_max);
+  g_prefs.putFloat("hyst_pct", s.hysteresis_pct);
+  g_prefs.putBool("fan_auto_clean", s.fan_auto_clean);
+  g_prefs.putBool("use_dhcp", s.use_dhcp);
+  g_prefs.putString("static_ip", s.static_ip);
+  g_prefs.putString("gateway", s.gateway);
+  g_prefs.putString("subnet", s.subnet);
+  g_prefs.putString("dns", s.dns);
+  g_prefs.putString("web_user", s.web_user);
+  g_prefs.putString("web_pass", s.web_password);
 }
 
 bool settingsHasWifi() {
@@ -101,3 +200,15 @@ void settingsSetFullRefreshEvery(uint8_t every) {
 float settingsTempOffset() { return settingsGet().temp_offset_c; }
 
 uint8_t settingsFullRefreshEvery() { return settingsGet().full_refresh_every; }
+
+bool settingsWebAuthEnabled() {
+  Settings s = settingsGet();
+  return s.web_password[0] != '\0';
+}
+
+void settingsClearWifi() {
+  Settings s = settingsGet();
+  s.wifi_ssid[0] = '\0';
+  s.wifi_password[0] = '\0';
+  settingsSave(s);
+}

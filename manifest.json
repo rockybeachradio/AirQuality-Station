@@ -1,6 +1,6 @@
 {
   "name": "AirQuality Station",
-  "version": "v2.0.0-beta.1",
+  "version": "v2.1.0",
   "new_install_prompt_erase": true,
   "builds": [
     {

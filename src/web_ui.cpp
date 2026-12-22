@@ -9,140 +9,66 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "alerts.h"
 #include "app_state.h"
 #include "config.h"
 #include "epaper.h"
 #include "history.h"
 #include "mqtt_ha.h"
+#include "ota_updater.h"
+#include "sen55.h"
 #include "settings.h"
+#include "web_page.h"
 #include "webhook.h"
 #include "wifi_portal.h"
 
 static WebServer g_server(kHttpPort);
 
-static const char INDEX_HTML[] PROGMEM = R"HTML(
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>AirQuality Station</title>
-<style>
-body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
-header{padding:16px 20px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:1.2rem;margin:0}
-main{padding:16px;display:grid;gap:16px;max-width:980px;margin:auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.card{background:#1e293b;border-radius:10px;padding:12px}
-.card .l{font-size:.8rem;color:#94a3b8}
-.card .v{font-size:1.4rem;font-weight:700}
-form,section{background:#1e293b;border-radius:10px;padding:14px}
-label{display:block;margin:.4rem 0 .15rem;color:#94a3b8;font-size:.85rem}
-input,button,select{width:100%;padding:8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;box-sizing:border-box}
-button{cursor:pointer;background:#2563eb;border:none;font-weight:600;margin-top:10px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-small{color:#94a3b8}
-</style>
-</head>
-<body>
-<header>
-  <h1>AirQuality Station</h1>
-  <small id="meta">loading…</small>
-</header>
-<main>
-  <div class="grid" id="readings"></div>
-  <section>
-    <button onclick="refreshDisplay()">Refresh display</button>
-  </section>
-  <form id="settings" onsubmit="saveSettings(event)">
-    <h2>Settings</h2>
-    <div class="row">
-      <div><label>Wi-Fi SSID</label><input name="wifi_ssid" id="wifi_ssid"/></div>
-      <div><label>Wi-Fi password</label><input name="wifi_password" id="wifi_password" type="password" placeholder="unchanged if empty"/></div>
-    </div>
-    <div class="row">
-      <div><label>MQTT enabled</label><select name="mqtt_enabled" id="mqtt_enabled"><option value="0">No</option><option value="1">Yes</option></select></div>
-      <div><label>MQTT host</label><input name="mqtt_host" id="mqtt_host"/></div>
-    </div>
-    <div class="row">
-      <div><label>MQTT port</label><input name="mqtt_port" id="mqtt_port" type="number"/></div>
-      <div><label>MQTT user</label><input name="mqtt_user" id="mqtt_user"/></div>
-    </div>
-    <label>MQTT password</label><input name="mqtt_password" id="mqtt_password" type="password" placeholder="unchanged if empty"/>
-    <div class="row">
-      <div><label>Webhook enabled</label><select name="webhook_enabled" id="webhook_enabled"><option value="0">No</option><option value="1">Yes</option></select></div>
-      <div><label>Webhook URL</label><input name="webhook_url" id="webhook_url"/></div>
-    </div>
-    <div class="row">
-      <div><label>Temperature offset (°C)</label><input name="temp_offset" id="temp_offset" type="number" step="0.1" min="-10" max="10"/></div>
-      <div><label>Full refresh every N updates</label><input name="full_refresh_every" id="full_refresh_every" type="number" min="1" max="120"/></div>
-    </div>
-    <button type="submit">Save settings</button>
-    <small id="saveMsg"></small>
-  </form>
-  <section>
-    <h2>Firmware update</h2>
-    <input type="file" id="fw" accept=".bin"/>
-    <button onclick="uploadFw()">Upload firmware</button>
-    <small id="otaMsg"></small>
-  </section>
-</main>
-<script>
-const keys=[["temperature","Temp °C"],["humidity","RH %"],["voc","VOC"],["nox","NOx"],["pm1","PM1.0"],["pm25","PM2.5"],["pm4","PM4.0"],["pm10","PM10"]];
-function fmt(v){return (v===null||v===undefined||Number.isNaN(v))?"--":Number(v).toFixed(1)}
-async function loadStatus(){
-  const s=await fetch("/api/status").then(r=>r.json());
-  document.getElementById("meta").textContent=`${s.ip} · ${s.wifi?"WiFi":"AP"} · MQTT ${s.mqtt?"on":"off"} · ${s.firmware}`;
-  document.getElementById("readings").innerHTML=keys.map(([k,l])=>`<div class="card"><div class="l">${l}</div><div class="v">${fmt(s[k])}</div></div>`).join("");
-}
-async function loadSettings(){
-  const s=await fetch("/api/settings").then(r=>r.json());
-  for (const k of ["wifi_ssid","mqtt_host","mqtt_port","mqtt_user","webhook_url","temp_offset","full_refresh_every"]) {
-    if (document.getElementById(k)) document.getElementById(k).value=s[k]??"";
-  }
-  document.getElementById("mqtt_enabled").value=s.mqtt_enabled? "1":"0";
-  document.getElementById("webhook_enabled").value=s.webhook_enabled? "1":"0";
-}
-async function saveSettings(ev){
-  ev.preventDefault();
-  const body={
-    wifi_ssid:wifi_ssid.value,
-    mqtt_enabled:mqtt_enabled.value==="1",
-    mqtt_host:mqtt_host.value,
-    mqtt_port:Number(mqtt_port.value||1883),
-    mqtt_user:mqtt_user.value,
-    webhook_enabled:webhook_enabled.value==="1",
-    webhook_url:webhook_url.value,
-    temp_offset:Number(temp_offset.value||0),
-    full_refresh_every:Number(full_refresh_every.value||30)
-  };
-  if (wifi_password.value) body.wifi_password=wifi_password.value;
-  if (mqtt_password.value) body.mqtt_password=mqtt_password.value;
-  const r=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  document.getElementById("saveMsg").textContent=r.ok?"Saved":"Save failed";
-}
-async function refreshDisplay(){await fetch("/api/refresh",{method:"POST"});}
-async function uploadFw(){
-  const f=document.getElementById("fw").files[0];
-  if(!f){return;}
-  const fd=new FormData(); fd.append("firmware", f);
-  document.getElementById("otaMsg").textContent="Uploading…";
-  const r=await fetch("/update",{method:"POST",body:fd});
-  document.getElementById("otaMsg").textContent=await r.text();
-}
-loadStatus(); loadSettings(); setInterval(loadStatus,5000);
-</script>
-</body>
-</html>
-)HTML";
-
 static void sendJson(int code, const char *json) {
   g_server.send(code, "application/json", json);
 }
 
+static bool requireAuth() {
+  Settings s = settingsGet();
+  if (s.web_password[0] == '\0') {
+    return true;
+  }
+  const char *user = s.web_user[0] ? s.web_user : "admin";
+  if (g_server.authenticate(user, s.web_password)) {
+    return true;
+  }
+  g_server.requestAuthentication(BASIC_AUTH, "AirQuality Station", "Authentication required");
+  return false;
+}
+
+static size_t jsonEscape(char *dst, size_t dst_len, const char *src) {
+  size_t used = 0;
+  if (!dst || dst_len == 0) {
+    return 0;
+  }
+  dst[0] = '\0';
+  if (!src) {
+    return 0;
+  }
+  for (const unsigned char *p = (const unsigned char *)src; *p && used + 2 < dst_len; p++) {
+    if (*p == '"' || *p == '\\') {
+      if (used + 3 >= dst_len) {
+        break;
+      }
+      dst[used++] = '\\';
+      dst[used++] = (char)*p;
+    } else if (*p < 0x20) {
+      continue;
+    } else {
+      dst[used++] = (char)*p;
+    }
+  }
+  dst[used] = '\0';
+  return used;
+}
+
 static void handleRoot() {
-  if (wifiIsApMode()) {
-    g_server.send_P(200, "text/html", INDEX_HTML);
+  if (!requireAuth()) {
     return;
   }
   g_server.send_P(200, "text/html", INDEX_HTML);
@@ -156,6 +82,20 @@ static void handleCaptive() {
 static void handleStatus() {
   AppState st = appStateSnapshot();
   Settings cfg = settingsGet();
+  char ssid[kSsidMax * 2 + 1];
+  char ip[40];
+  char mac[40];
+  jsonEscape(ssid, sizeof(ssid), st.ssid);
+  jsonEscape(ip, sizeof(ip), st.ip);
+  jsonEscape(mac, sizeof(mac), st.mac);
+  OtaStatus ota = otaStatusSnapshot();
+  AlertFlags alerts = alertsSnapshot();
+  char latest[48];
+  char dl[520];
+  char ota_err[200];
+  jsonEscape(latest, sizeof(latest), ota.latest_version);
+  jsonEscape(dl, sizeof(dl), ota.download_url);
+  jsonEscape(ota_err, sizeof(ota_err), ota.error);
   char json[kJsonStatusBytes];
   snprintf(json, sizeof(json),
            "{\"device\":\"%s\",\"firmware\":\"%s\",\"valid\":%s,"
@@ -163,14 +103,34 @@ static void handleStatus() {
            "\"humidity\":%.1f,\"temperature\":%.1f,\"voc\":%.0f,\"nox\":%.0f,"
            "\"temp_offset\":%.1f,\"full_refresh_every\":%u,"
            "\"rssi\":%d,\"uptime\":%lu,\"wifi\":%s,\"mqtt\":%s,\"ap\":%s,"
-           "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u}",
+           "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u,"
+           "\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,\"humidity_max\":%.1f,"
+           "\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,\"pm25_max\":%.1f,"
+           "\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
+           "\"alerts\":{\"any\":%s,\"temp\":%s,\"humidity\":%s,\"voc\":%s,\"nox\":%s,"
+           "\"pm1\":%s,\"pm25\":%s,\"pm4\":%s,\"pm10\":%s},"
+           "\"thresholds\":{\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,"
+           "\"humidity_max\":%.1f,\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,"
+           "\"pm25_max\":%.1f,\"pm4_max\":%.1f,\"pm10_max\":%.1f,\"hysteresis_pct\":%.1f},"
+           "\"ota\":{\"current_version\":\"%s\",\"latest_version\":\"%s\",\"update_available\":%s,"
+           "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"download_url\":\"%s\"}}",
            kHostname, kFirmwareVersion, st.readings.valid ? "true" : "false", st.readings.pm1,
            st.readings.pm25, st.readings.pm4, st.readings.pm10, st.readings.humidity,
            st.readings.temperature, st.readings.voc, st.readings.nox, cfg.temp_offset_c,
            (unsigned)cfg.full_refresh_every, (int)st.rssi,
            (unsigned long)((millis() - st.boot_ms) / 1000), st.wifi_connected ? "true" : "false",
-           st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false", st.ip, st.ssid,
-           st.mac, (unsigned)historyCount());
+           st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false", ip, ssid, mac,
+           (unsigned)historyCount(), cfg.temp_min, cfg.temp_max, cfg.humidity_min, cfg.humidity_max,
+           cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max, cfg.pm10_max,
+           alerts.any ? "true" : "false", alerts.temp ? "true" : "false",
+           alerts.humidity ? "true" : "false", alerts.voc ? "true" : "false",
+           alerts.nox ? "true" : "false", alerts.pm1 ? "true" : "false",
+           alerts.pm25 ? "true" : "false", alerts.pm4 ? "true" : "false",
+           alerts.pm10 ? "true" : "false", cfg.temp_min, cfg.temp_max, cfg.humidity_min,
+           cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
+           cfg.pm10_max, cfg.hysteresis_pct, ota.current_version, latest,
+           ota.update_available ? "true" : "false", ota.checking ? "true" : "false",
+           ota.updating ? "true" : "false", (unsigned)ota.progress, ota_err, dl);
   sendJson(200, json);
 }
 
@@ -216,21 +176,51 @@ static void copyJsonString(JsonVariantConst v, char *dst, size_t len) {
 }
 
 static void handleGetSettings() {
+  if (!requireAuth()) {
+    return;
+  }
   Settings s = settingsGet();
-  char json[768];
-  snprintf(json, sizeof(json),
-           "{\"wifi_ssid\":\"%s\",\"wifi_password_set\":%s,"
-           "\"mqtt_enabled\":%s,\"mqtt_host\":\"%s\",\"mqtt_port\":%u,\"mqtt_user\":\"%s\","
-           "\"mqtt_password_set\":%s,\"webhook_enabled\":%s,\"webhook_url\":\"%s\","
-           "\"temp_offset\":%.1f,\"full_refresh_every\":%u}",
-           s.wifi_ssid, s.wifi_password[0] ? "true" : "false", s.mqtt_enabled ? "true" : "false",
-           s.mqtt_host, (unsigned)s.mqtt_port, s.mqtt_user, s.mqtt_password[0] ? "true" : "false",
-           s.webhook_enabled ? "true" : "false", s.webhook_url, s.temp_offset_c,
-           (unsigned)s.full_refresh_every);
-  sendJson(200, json);
+  JsonDocument doc;
+  doc["wifi_ssid"] = s.wifi_ssid;
+  doc["wifi_password_set"] = s.wifi_password[0] != '\0';
+  doc["mqtt_enabled"] = s.mqtt_enabled;
+  doc["mqtt_host"] = s.mqtt_host;
+  doc["mqtt_port"] = s.mqtt_port;
+  doc["mqtt_user"] = s.mqtt_user;
+  doc["mqtt_password_set"] = s.mqtt_password[0] != '\0';
+  doc["webhook_enabled"] = s.webhook_enabled;
+  doc["webhook_url"] = s.webhook_url;
+  doc["webhook_interval"] = s.webhook_interval_s;
+  doc["temp_offset"] = s.temp_offset_c;
+  doc["full_refresh_every"] = s.full_refresh_every;
+  doc["temp_min"] = s.temp_min;
+  doc["temp_max"] = s.temp_max;
+  doc["humidity_min"] = s.humidity_min;
+  doc["humidity_max"] = s.humidity_max;
+  doc["voc_max"] = s.voc_max;
+  doc["nox_max"] = s.nox_max;
+  doc["pm1_max"] = s.pm1_max;
+  doc["pm25_max"] = s.pm25_max;
+  doc["pm4_max"] = s.pm4_max;
+  doc["pm10_max"] = s.pm10_max;
+  doc["hysteresis_pct"] = s.hysteresis_pct;
+  doc["fan_auto_clean"] = s.fan_auto_clean;
+  doc["use_dhcp"] = s.use_dhcp;
+  doc["static_ip"] = s.static_ip;
+  doc["gateway"] = s.gateway;
+  doc["subnet"] = s.subnet;
+  doc["dns"] = s.dns;
+  doc["web_user"] = s.web_user;
+  doc["web_password_set"] = s.web_password[0] != '\0';
+  String out;
+  serializeJson(doc, out);
+  g_server.send(200, "application/json", out);
 }
 
 static void handlePostSettings() {
+  if (!requireAuth()) {
+    return;
+  }
   if (!g_server.hasArg("plain")) {
     sendJson(400, "{\"ok\":false,\"error\":\"missing body\"}");
     return;
@@ -244,6 +234,7 @@ static void handlePostSettings() {
 
   Settings s = settingsGet();
   bool wifi_changed = false;
+  bool net_changed = false;
   if (!doc["wifi_ssid"].isNull()) {
     char tmp[kSsidMax + 1];
     copyJsonString(doc["wifi_ssid"], tmp, sizeof(tmp));
@@ -277,23 +268,154 @@ static void handlePostSettings() {
   if (!doc["webhook_url"].isNull()) {
     copyJsonString(doc["webhook_url"], s.webhook_url, sizeof(s.webhook_url));
   }
+  if (!doc["webhook_interval"].isNull()) {
+    s.webhook_interval_s = doc["webhook_interval"].as<uint16_t>();
+  }
   if (!doc["temp_offset"].isNull()) {
     s.temp_offset_c = doc["temp_offset"].as<float>();
   }
   if (!doc["full_refresh_every"].isNull()) {
     s.full_refresh_every = doc["full_refresh_every"].as<uint8_t>();
   }
+  if (!doc["temp_min"].isNull()) {
+    s.temp_min = doc["temp_min"].as<float>();
+  }
+  if (!doc["temp_max"].isNull()) {
+    s.temp_max = doc["temp_max"].as<float>();
+  }
+  if (!doc["humidity_min"].isNull()) {
+    s.humidity_min = doc["humidity_min"].as<float>();
+  }
+  if (!doc["humidity_max"].isNull()) {
+    s.humidity_max = doc["humidity_max"].as<float>();
+  }
+  if (!doc["voc_max"].isNull()) {
+    s.voc_max = doc["voc_max"].as<float>();
+  }
+  if (!doc["nox_max"].isNull()) {
+    s.nox_max = doc["nox_max"].as<float>();
+  }
+  if (!doc["pm1_max"].isNull()) {
+    s.pm1_max = doc["pm1_max"].as<float>();
+  }
+  if (!doc["pm25_max"].isNull()) {
+    s.pm25_max = doc["pm25_max"].as<float>();
+  }
+  if (!doc["pm4_max"].isNull()) {
+    s.pm4_max = doc["pm4_max"].as<float>();
+  }
+  if (!doc["pm10_max"].isNull()) {
+    s.pm10_max = doc["pm10_max"].as<float>();
+  }
+  if (!doc["hysteresis_pct"].isNull()) {
+    s.hysteresis_pct = doc["hysteresis_pct"].as<float>();
+  }
+  if (!doc["fan_auto_clean"].isNull()) {
+    s.fan_auto_clean = doc["fan_auto_clean"].as<bool>();
+  }
+  if (!doc["use_dhcp"].isNull()) {
+    bool dhcp = doc["use_dhcp"].as<bool>();
+    if (dhcp != s.use_dhcp) {
+      net_changed = true;
+    }
+    s.use_dhcp = dhcp;
+  }
+  if (!doc["static_ip"].isNull()) {
+    copyJsonString(doc["static_ip"], s.static_ip, sizeof(s.static_ip));
+    net_changed = true;
+  }
+  if (!doc["gateway"].isNull()) {
+    copyJsonString(doc["gateway"], s.gateway, sizeof(s.gateway));
+    net_changed = true;
+  }
+  if (!doc["subnet"].isNull()) {
+    copyJsonString(doc["subnet"], s.subnet, sizeof(s.subnet));
+    net_changed = true;
+  }
+  if (!doc["dns"].isNull()) {
+    copyJsonString(doc["dns"], s.dns, sizeof(s.dns));
+    net_changed = true;
+  }
+  if (!doc["web_user"].isNull()) {
+    copyJsonString(doc["web_user"], s.web_user, sizeof(s.web_user));
+  }
+  if (!doc["web_password"].isNull()) {
+    copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
+  }
 
   settingsSave(s);
   mqttReload();
   webhookReload();
-  if (wifi_changed) {
+  sen55ApplyFanAutoClean(s.fan_auto_clean);
+  if (wifi_changed || (net_changed && settingsHasWifi())) {
     wifiApplyNewCredentials();
   }
   sendJson(200, "{\"ok\":true}");
 }
 
+static void handleWifiScan() {
+  if (!requireAuth()) {
+    return;
+  }
+  char json[2048];
+  wifiScanJson(json, sizeof(json));
+  sendJson(200, json);
+}
+
+static void sendOtaStatusJson(int code) {
+  OtaStatus ota = otaStatusSnapshot();
+  JsonDocument doc;
+  doc["ok"] = code < 400;
+  doc["current_version"] = ota.current_version;
+  doc["latest_version"] = ota.latest_version;
+  doc["update_available"] = ota.update_available;
+  doc["checking"] = ota.checking;
+  doc["updating"] = ota.updating;
+  doc["progress"] = ota.progress;
+  doc["error"] = ota.error;
+  doc["download_url"] = ota.download_url;
+  String out;
+  serializeJson(doc, out);
+  g_server.send(code, "application/json", out);
+}
+
+static void handleOtaCheck() {
+  if (!requireAuth()) {
+    return;
+  }
+  otaRequestCheck();
+  sendOtaStatusJson(200);
+}
+
+static void handleOtaInstall() {
+  if (!requireAuth()) {
+    return;
+  }
+  if (!otaRequestInstall()) {
+    sendOtaStatusJson(409);
+    return;
+  }
+  sendOtaStatusJson(200);
+}
+
+static void handleWifiStatus() {
+  if (!requireAuth()) {
+    return;
+  }
+  char ip[16];
+  char reason[96];
+  wifiTestIp(ip, sizeof(ip));
+  jsonEscape(reason, sizeof(reason), wifiTestReason());
+  char json[256];
+  snprintf(json, sizeof(json), "{\"state\":\"%s\",\"ip\":\"%s\",\"reason\":\"%s\",\"ap\":%s}",
+           wifiTestStateName(), ip, reason, wifiIsApMode() ? "true" : "false");
+  sendJson(200, json);
+}
+
 static void handleOtaFinished() {
+  if (!requireAuth()) {
+    return;
+  }
   g_server.sendHeader("Connection", "close");
   if (Update.hasError()) {
     epaperResumeAfterOtaFailure();
@@ -310,6 +432,9 @@ static void handleOtaFinished() {
 static void handleOtaUpload() {
   HTTPUpload &upload = g_server.upload();
   if (upload.status == UPLOAD_FILE_START) {
+    if (!requireAuth()) {
+      return;
+    }
     Serial.printf("OTA start: %s\n", upload.filename.c_str());
     epaperPauseForOta();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
@@ -331,6 +456,161 @@ static void handleOtaUpload() {
   }
 }
 
+static void handleSen55Clean() {
+  if (!sen55StartFanCleaning()) {
+    sendJson(500, "{\"ok\":false,\"error\":\"fan clean failed\"}");
+    return;
+  }
+  sendJson(200, "{\"ok\":true}");
+}
+
+static void handleHistoryCsv() {
+  g_server.sendHeader("Content-Disposition", "attachment; filename=\"airquality-history.csv\"");
+  g_server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  g_server.send(200, "text/csv", "");
+  g_server.sendContent("timestamp,temp,humidity,voc,nox,pm1,pm25,pm4,pm10\n");
+  uint16_t n = historyCount();
+  char line[160];
+  for (uint16_t i = 0; i < n; i++) {
+    HistorySample s{};
+    if (!historyGet(i, s)) {
+      break;
+    }
+    auto f = [](int16_t x10) -> float {
+      return (x10 == INT16_MIN) ? NAN : (x10 / 10.0f);
+    };
+    snprintf(line, sizeof(line), "%lu,%.1f,%.1f,%d,%d,%.1f,%.1f,%.1f,%.1f\n", (unsigned long)s.ts,
+             f(s.temp_x10), f(s.rh_x10), (int)s.voc, (int)s.nox, f(s.pm1_x10), f(s.pm25_x10),
+             f(s.pm4_x10), f(s.pm10_x10));
+    g_server.sendContent(line);
+    if ((i & 31) == 0) {
+      yield();
+    }
+  }
+  g_server.sendContent("");
+}
+
+static void handleConfigExport() {
+  if (!requireAuth()) {
+    return;
+  }
+  Settings s = settingsGet();
+  JsonDocument doc;
+  doc["wifi_ssid"] = s.wifi_ssid;
+  doc["mqtt_enabled"] = s.mqtt_enabled;
+  doc["mqtt_host"] = s.mqtt_host;
+  doc["mqtt_port"] = s.mqtt_port;
+  doc["mqtt_user"] = s.mqtt_user;
+  doc["webhook_enabled"] = s.webhook_enabled;
+  doc["webhook_url"] = s.webhook_url;
+  doc["webhook_interval"] = s.webhook_interval_s;
+  doc["temp_offset"] = s.temp_offset_c;
+  doc["full_refresh_every"] = s.full_refresh_every;
+  doc["temp_min"] = s.temp_min;
+  doc["temp_max"] = s.temp_max;
+  doc["humidity_min"] = s.humidity_min;
+  doc["humidity_max"] = s.humidity_max;
+  doc["voc_max"] = s.voc_max;
+  doc["nox_max"] = s.nox_max;
+  doc["pm1_max"] = s.pm1_max;
+  doc["pm25_max"] = s.pm25_max;
+  doc["pm4_max"] = s.pm4_max;
+  doc["pm10_max"] = s.pm10_max;
+  doc["hysteresis_pct"] = s.hysteresis_pct;
+  doc["fan_auto_clean"] = s.fan_auto_clean;
+  doc["use_dhcp"] = s.use_dhcp;
+  doc["static_ip"] = s.static_ip;
+  doc["gateway"] = s.gateway;
+  doc["subnet"] = s.subnet;
+  doc["dns"] = s.dns;
+  doc["web_user"] = s.web_user;
+  String out;
+  serializeJsonPretty(doc, out);
+  g_server.sendHeader("Content-Disposition", "attachment; filename=\"airquality-config.json\"");
+  g_server.send(200, "application/json", out);
+}
+
+static void handleConfigImport() {
+  if (!requireAuth()) {
+    return;
+  }
+  if (!g_server.hasArg("plain")) {
+    sendJson(400, "{\"ok\":false,\"error\":\"missing body\"}");
+    return;
+  }
+  JsonDocument doc;
+  if (deserializeJson(doc, g_server.arg("plain"))) {
+    sendJson(400, "{\"ok\":false,\"error\":\"invalid json\"}");
+    return;
+  }
+  Settings s = settingsGet();
+  if (!doc["wifi_ssid"].isNull()) {
+    copyJsonString(doc["wifi_ssid"], s.wifi_ssid, sizeof(s.wifi_ssid));
+  }
+  if (!doc["wifi_password"].isNull()) {
+    copyJsonString(doc["wifi_password"], s.wifi_password, sizeof(s.wifi_password));
+  }
+  if (!doc["mqtt_enabled"].isNull()) {
+    s.mqtt_enabled = doc["mqtt_enabled"].as<bool>();
+  }
+  if (!doc["mqtt_host"].isNull()) {
+    copyJsonString(doc["mqtt_host"], s.mqtt_host, sizeof(s.mqtt_host));
+  }
+  if (!doc["mqtt_port"].isNull()) {
+    s.mqtt_port = doc["mqtt_port"].as<uint16_t>();
+  }
+  if (!doc["mqtt_user"].isNull()) {
+    copyJsonString(doc["mqtt_user"], s.mqtt_user, sizeof(s.mqtt_user));
+  }
+  if (!doc["mqtt_password"].isNull()) {
+    copyJsonString(doc["mqtt_password"], s.mqtt_password, sizeof(s.mqtt_password));
+  }
+  if (!doc["webhook_enabled"].isNull()) {
+    s.webhook_enabled = doc["webhook_enabled"].as<bool>();
+  }
+  if (!doc["webhook_url"].isNull()) {
+    copyJsonString(doc["webhook_url"], s.webhook_url, sizeof(s.webhook_url));
+  }
+  if (!doc["webhook_interval"].isNull()) {
+    s.webhook_interval_s = doc["webhook_interval"].as<uint16_t>();
+  }
+  if (!doc["temp_offset"].isNull()) {
+    s.temp_offset_c = doc["temp_offset"].as<float>();
+  }
+  if (!doc["full_refresh_every"].isNull()) {
+    s.full_refresh_every = doc["full_refresh_every"].as<uint8_t>();
+  }
+  if (!doc["temp_min"].isNull()) s.temp_min = doc["temp_min"].as<float>();
+  if (!doc["temp_max"].isNull()) s.temp_max = doc["temp_max"].as<float>();
+  if (!doc["humidity_min"].isNull()) s.humidity_min = doc["humidity_min"].as<float>();
+  if (!doc["humidity_max"].isNull()) s.humidity_max = doc["humidity_max"].as<float>();
+  if (!doc["voc_max"].isNull()) s.voc_max = doc["voc_max"].as<float>();
+  if (!doc["nox_max"].isNull()) s.nox_max = doc["nox_max"].as<float>();
+  if (!doc["pm1_max"].isNull()) s.pm1_max = doc["pm1_max"].as<float>();
+  if (!doc["pm25_max"].isNull()) s.pm25_max = doc["pm25_max"].as<float>();
+  if (!doc["pm4_max"].isNull()) s.pm4_max = doc["pm4_max"].as<float>();
+  if (!doc["pm10_max"].isNull()) s.pm10_max = doc["pm10_max"].as<float>();
+  if (!doc["hysteresis_pct"].isNull()) s.hysteresis_pct = doc["hysteresis_pct"].as<float>();
+  if (!doc["fan_auto_clean"].isNull()) s.fan_auto_clean = doc["fan_auto_clean"].as<bool>();
+  if (!doc["use_dhcp"].isNull()) s.use_dhcp = doc["use_dhcp"].as<bool>();
+  if (!doc["static_ip"].isNull()) copyJsonString(doc["static_ip"], s.static_ip, sizeof(s.static_ip));
+  if (!doc["gateway"].isNull()) copyJsonString(doc["gateway"], s.gateway, sizeof(s.gateway));
+  if (!doc["subnet"].isNull()) copyJsonString(doc["subnet"], s.subnet, sizeof(s.subnet));
+  if (!doc["dns"].isNull()) copyJsonString(doc["dns"], s.dns, sizeof(s.dns));
+  if (!doc["web_user"].isNull()) copyJsonString(doc["web_user"], s.web_user, sizeof(s.web_user));
+  if (!doc["web_password"].isNull()) {
+    copyJsonString(doc["web_password"], s.web_password, sizeof(s.web_password));
+  }
+  settingsSave(s);
+  mqttReload();
+  webhookReload();
+  sen55ApplyFanAutoClean(s.fan_auto_clean);
+  if (settingsHasWifi()) {
+    wifiApplyNewCredentials();
+  }
+  sendJson(200, "{\"ok\":true}");
+}
+
 static void handleNotFound() {
   if (wifiIsApMode()) {
     handleCaptive();
@@ -346,6 +626,14 @@ void webBegin() {
   g_server.on("/api/refresh", HTTP_POST, handleRefresh);
   g_server.on("/api/settings", HTTP_GET, handleGetSettings);
   g_server.on("/api/settings", HTTP_POST, handlePostSettings);
+  g_server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
+  g_server.on("/api/wifi/status", HTTP_GET, handleWifiStatus);
+  g_server.on("/api/ota/check", HTTP_POST, handleOtaCheck);
+  g_server.on("/api/ota/install", HTTP_POST, handleOtaInstall);
+  g_server.on("/api/sen55/clean", HTTP_POST, handleSen55Clean);
+  g_server.on("/api/history.csv", HTTP_GET, handleHistoryCsv);
+  g_server.on("/api/config/export", HTTP_GET, handleConfigExport);
+  g_server.on("/api/config/import", HTTP_POST, handleConfigImport);
   g_server.on("/update", HTTP_POST, handleOtaFinished, handleOtaUpload);
 
   g_server.on("/generate_204", HTTP_GET, handleCaptive);

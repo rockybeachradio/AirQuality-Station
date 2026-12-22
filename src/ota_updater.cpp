@@ -1,0 +1,370 @@
+#include "ota_updater.h"
+
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <Update.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <esp_task_wdt.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "app_state.h"
+#include "config.h"
+#include "epaper.h"
+#include "wifi_portal.h"
+
+static SemaphoreHandle_t g_mutex = nullptr;
+static TaskHandle_t g_task = nullptr;
+static OtaStatus g_status{};
+static volatile bool g_check_requested = false;
+static volatile bool g_install_requested = false;
+
+static void lock() {
+  if (g_mutex) {
+    xSemaphoreTake(g_mutex, portMAX_DELAY);
+  }
+}
+
+static void unlock() {
+  if (g_mutex) {
+    xSemaphoreGive(g_mutex);
+  }
+}
+
+static void setError(const char *msg) {
+  lock();
+  strncpy(g_status.error, msg ? msg : "", sizeof(g_status.error) - 1);
+  g_status.error[sizeof(g_status.error) - 1] = '\0';
+  unlock();
+}
+
+static void stripV(const char *in, char *out, size_t len) {
+  if (!in) {
+    out[0] = '\0';
+    return;
+  }
+  if (in[0] == 'v' || in[0] == 'V') {
+    in++;
+  }
+  strncpy(out, in, len - 1);
+  out[len - 1] = '\0';
+}
+
+static bool parseSemver(const char *in, int &maj, int &min, int &pat) {
+  char buf[24];
+  stripV(in, buf, sizeof(buf));
+  maj = min = pat = 0;
+  return sscanf(buf, "%d.%d.%d", &maj, &min, &pat) >= 1;
+}
+
+static bool isNewer(const char *latest, const char *current) {
+  int lmaj, lmin, lpat, cmaj, cmin, cpat;
+  if (!parseSemver(latest, lmaj, lmin, lpat) || !parseSemver(current, cmaj, cmin, cpat)) {
+    return false;
+  }
+  if (lmaj != cmaj) {
+    return lmaj > cmaj;
+  }
+  if (lmin != cmin) {
+    return lmin > cmin;
+  }
+  return lpat > cpat;
+}
+
+static void applyGithubHeaders(HTTPClient &http) {
+  char ua[48];
+  snprintf(ua, sizeof(ua), "AirQuality-Station/%s", kFirmwareVersion);
+  http.addHeader("User-Agent", ua);
+  http.addHeader("Accept", "application/vnd.github+json");
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setTimeout(15000);
+  http.setReuse(false);
+}
+
+static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_len, char *err,
+                               size_t err_len) {
+  tag[0] = '\0';
+  url[0] = '\0';
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  if (!http.begin(client, kGithubLatestReleaseUrl)) {
+    snprintf(err, err_len, "GitHub request failed");
+    return false;
+  }
+  applyGithubHeaders(http);
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    snprintf(err, err_len, "GitHub HTTP %d", code);
+    http.end();
+    return false;
+  }
+
+  JsonDocument filter;
+  filter["tag_name"] = true;
+  filter["assets"][0]["name"] = true;
+  filter["assets"][0]["browser_download_url"] = true;
+  JsonDocument doc;
+  DeserializationError jerr =
+      deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
+  http.end();
+  if (jerr) {
+    snprintf(err, err_len, "Invalid GitHub JSON");
+    return false;
+  }
+
+  const char *tag_name = doc["tag_name"] | "";
+  if (!tag_name[0]) {
+    snprintf(err, err_len, "Release tag missing");
+    return false;
+  }
+  strncpy(tag, tag_name, tag_len - 1);
+  tag[tag_len - 1] = '\0';
+
+  JsonArray assets = doc["assets"].as<JsonArray>();
+  for (JsonObject asset : assets) {
+    const char *name = asset["name"] | "";
+    if (strcmp(name, kGithubOtaAssetName) == 0) {
+      const char *dl = asset["browser_download_url"] | "";
+      strncpy(url, dl, url_len - 1);
+      url[url_len - 1] = '\0';
+      break;
+    }
+  }
+  if (!url[0]) {
+    snprintf(err, err_len, "firmware.ota.bin asset missing");
+    return false;
+  }
+  err[0] = '\0';
+  return true;
+}
+
+static void runCheck() {
+  lock();
+  g_status.checking = true;
+  g_status.error[0] = '\0';
+  unlock();
+
+  if (!wifiIsConnected()) {
+    lock();
+    g_status.checking = false;
+    strncpy(g_status.error, "Wi-Fi not connected", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+
+  char tag[24];
+  char url[256];
+  char err[96];
+  bool ok = fetchLatestRelease(tag, sizeof(tag), url, sizeof(url), err, sizeof(err));
+
+  lock();
+  g_status.checking = false;
+  if (!ok) {
+    strncpy(g_status.error, err, sizeof(g_status.error) - 1);
+    g_status.update_available = false;
+  } else {
+    strncpy(g_status.latest_version, tag, sizeof(g_status.latest_version) - 1);
+    strncpy(g_status.download_url, url, sizeof(g_status.download_url) - 1);
+    g_status.update_available = isNewer(tag, kFirmwareVersion);
+    g_status.error[0] = '\0';
+    Serial.printf("OTA check: latest %s available=%s\n", g_status.latest_version,
+                  g_status.update_available ? "yes" : "no");
+  }
+  unlock();
+}
+
+static void runInstall() {
+  char url[256];
+  lock();
+  strncpy(url, g_status.download_url, sizeof(url) - 1);
+  url[sizeof(url) - 1] = '\0';
+  bool can = g_status.update_available && url[0];
+  g_status.updating = true;
+  g_status.progress = 0;
+  unlock();
+  if (!can) {
+    lock();
+    g_status.updating = false;
+    strncpy(g_status.error, "No GitHub update ready", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+  if (!wifiIsConnected()) {
+    lock();
+    g_status.updating = false;
+    strncpy(g_status.error, "Wi-Fi not connected", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+
+  epaperPauseForOta();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  if (!http.begin(client, url)) {
+    epaperResumeAfterOtaFailure();
+    lock();
+    g_status.updating = false;
+    strncpy(g_status.error, "Download start failed", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+  applyGithubHeaders(http);
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    http.end();
+    epaperResumeAfterOtaFailure();
+    lock();
+    g_status.updating = false;
+    snprintf(g_status.error, sizeof(g_status.error), "Download HTTP %d", code);
+    unlock();
+    return;
+  }
+
+  int total = http.getSize();
+  if (!Update.begin(total > 0 ? (size_t)total : UPDATE_SIZE_UNKNOWN)) {
+    http.end();
+    epaperResumeAfterOtaFailure();
+    lock();
+    g_status.updating = false;
+    strncpy(g_status.error, "Update.begin failed", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+
+  WiFiClient *stream = http.getStreamPtr();
+  uint8_t buf[1024];
+  size_t written = 0;
+  uint32_t last_data = millis();
+  bool write_ok = true;
+  while (http.connected() && (total <= 0 || written < (size_t)total)) {
+    size_t avail = stream->available();
+    if (avail) {
+      int n = stream->readBytes(buf, avail > sizeof(buf) ? sizeof(buf) : avail);
+      if (n <= 0) {
+        break;
+      }
+      if (Update.write(buf, (size_t)n) != (size_t)n) {
+        write_ok = false;
+        break;
+      }
+      written += (size_t)n;
+      last_data = millis();
+      lock();
+      if (total > 0) {
+        g_status.progress = (uint8_t)((written * 100UL) / (size_t)total);
+        if (g_status.progress > 100) {
+          g_status.progress = 100;
+        }
+      }
+      unlock();
+    } else {
+      if (millis() - last_data > 20000) {
+        write_ok = false;
+        break;
+      }
+      delay(1);
+    }
+    esp_task_wdt_reset();
+  }
+  http.end();
+
+  if (!write_ok || written == 0 || (total > 0 && written != (size_t)total) || !Update.end(true)) {
+    Update.abort();
+    epaperResumeAfterOtaFailure();
+    lock();
+    g_status.updating = false;
+    strncpy(g_status.error, "Firmware write failed", sizeof(g_status.error) - 1);
+    unlock();
+    return;
+  }
+
+  lock();
+  g_status.progress = 100;
+  g_status.updating = false;
+  unlock();
+  Serial.printf("GitHub OTA success: %u bytes, rebooting\n", (unsigned)written);
+  appStateSetPage(DisplayPage::Reboot);
+  epaperRequest(DisplayPage::Reboot, true);
+  delay(800);
+  ESP.restart();
+}
+
+static void otaTask(void *arg) {
+  (void)arg;
+  esp_task_wdt_add(NULL);
+  uint32_t connected_since = 0;
+  uint32_t last_check = 0;
+  bool first_check_done = false;
+
+  for (;;) {
+    if (g_install_requested) {
+      g_install_requested = false;
+      runInstall();
+    } else if (g_check_requested) {
+      g_check_requested = false;
+      runCheck();
+      last_check = millis();
+      first_check_done = true;
+    } else if (wifiIsConnected() && !wifiIsApMode()) {
+      if (connected_since == 0) {
+        connected_since = millis();
+      }
+      if (!first_check_done && (millis() - connected_since) >= kOtaCheckAfterConnectMs) {
+        runCheck();
+        first_check_done = true;
+        last_check = millis();
+      } else if (first_check_done && (millis() - last_check) >= kOtaCheckIntervalMs) {
+        runCheck();
+        last_check = millis();
+      }
+    } else if (!wifiIsConnected()) {
+      connected_since = 0;
+    }
+    esp_task_wdt_reset();
+    vTaskDelay(pdMS_TO_TICKS(250));
+  }
+}
+
+void otaUpdaterBegin() {
+  g_mutex = xSemaphoreCreateMutex();
+  memset(&g_status, 0, sizeof(g_status));
+  strncpy(g_status.current_version, kFirmwareVersion, sizeof(g_status.current_version) - 1);
+  xTaskCreate(otaTask, "ota_upd", kOtaTaskStack, nullptr, 1, &g_task);
+}
+
+void otaRequestCheck() {
+  lock();
+  g_status.checking = true;
+  g_status.error[0] = '\0';
+  unlock();
+  g_check_requested = true;
+}
+
+bool otaRequestInstall() {
+  lock();
+  bool ok = !g_status.updating && !g_status.checking && g_status.update_available &&
+            g_status.download_url[0] != '\0';
+  if (ok) {
+    g_status.updating = true;
+    g_status.progress = 0;
+    g_status.error[0] = '\0';
+  }
+  unlock();
+  if (ok) {
+    g_install_requested = true;
+  }
+  return ok;
+}
+
+OtaStatus otaStatusSnapshot() {
+  lock();
+  OtaStatus copy = g_status;
+  unlock();
+  return copy;
+}
+
+bool otaUpdateAvailable() { return otaStatusSnapshot().update_available; }
