@@ -129,7 +129,7 @@ static void handleStatus() {
   AlertFlags info_alerts = infoAlertsSnapshot();
   static char latest[48];
   static char dl[520];
-  static char ota_err[200];
+  static char ota_err[360];
   jsonEscape(latest, sizeof(latest), ota.latest_version);
   jsonEscape(dl, sizeof(dl), ota.download_url);
   jsonEscape(ota_err, sizeof(ota_err), ota.error);
@@ -169,7 +169,8 @@ static void handleStatus() {
            "\"pm1_info_max\":%.1f,\"pm25_info_max\":%.1f,\"pm4_info_max\":%.1f,"
            "\"pm10_info_max\":%.1f,\"hysteresis_pct\":%.1f},"
            "\"ota\":{\"current_version\":\"%s\",\"latest_version\":\"%s\",\"update_available\":%s,"
-           "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"download_url\":\"%s\"}}",
+           "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"message\":\"%s\","
+           "\"download_url\":\"%s\"}}",
            kHostname, kFirmwareVersion, st.readings.valid ? "true" : "false", st.readings.pm1,
            st.readings.pm25, st.readings.pm4, st.readings.pm10, st.readings.humidity,
            st.readings.temperature, st.readings.voc, st.readings.nox, dew_point, abs_humidity,
@@ -185,7 +186,7 @@ static void handleStatus() {
            cfg.pm1_info_max, cfg.pm25_info_max, cfg.pm4_info_max, cfg.pm10_info_max,
            cfg.hysteresis_pct, ota.current_version, latest, ota.update_available ? "true" : "false",
            ota.checking ? "true" : "false", ota.updating ? "true" : "false", (unsigned)ota.progress,
-           ota_err, dl);
+           ota_err, ota_err, dl);
   sendJson(200, json);
 }
 
@@ -518,6 +519,7 @@ static void sendOtaStatusJson(int code) {
   doc["updating"] = ota.updating;
   doc["progress"] = ota.progress;
   doc["error"] = ota.error;
+  doc["message"] = ota.error;
   doc["download_url"] = ota.download_url;
   String out;
   serializeJson(doc, out);

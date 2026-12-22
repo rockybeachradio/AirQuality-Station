@@ -91,13 +91,13 @@ static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_
   client.setInsecure();
   HTTPClient http;
   if (!http.begin(client, kGithubLatestReleaseUrl)) {
-    snprintf(err, err_len, "GitHub request failed");
+    snprintf(err, err_len, "HTTP/TLS download error (GitHub request failed)");
     return false;
   }
   applyGithubHeaders(http);
   int code = http.GET();
   if (code != HTTP_CODE_OK) {
-    snprintf(err, err_len, "GitHub HTTP %d", code);
+    snprintf(err, err_len, "HTTP/TLS download error (GitHub HTTP %d)", code);
     http.end();
     return false;
   }
@@ -134,7 +134,7 @@ static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_
     }
   }
   if (!url[0]) {
-    snprintf(err, err_len, "firmware.ota.bin asset missing");
+    snprintf(err, err_len, "Release has no firmware.ota.bin asset");
     return false;
   }
   err[0] = '\0';
@@ -150,14 +150,14 @@ static void runCheck() {
   if (!wifiIsConnected()) {
     lock();
     g_status.checking = false;
-    strncpy(g_status.error, "Wi-Fi not connected", sizeof(g_status.error) - 1);
+    strncpy(g_status.error, "Wi-Fi is not connected", sizeof(g_status.error) - 1);
     unlock();
     return;
   }
 
   char tag[24];
   char url[256];
-  char err[96];
+  char err[160];
   bool ok = fetchLatestRelease(tag, sizeof(tag), url, sizeof(url), err, sizeof(err));
 
   lock();
@@ -188,14 +188,15 @@ static void runInstall() {
   if (!can) {
     lock();
     g_status.updating = false;
-    strncpy(g_status.error, "No GitHub update ready", sizeof(g_status.error) - 1);
+    strncpy(g_status.error, "No newer GitHub release found (run Check for Update first)",
+            sizeof(g_status.error) - 1);
     unlock();
     return;
   }
   if (!wifiIsConnected()) {
     lock();
     g_status.updating = false;
-    strncpy(g_status.error, "Wi-Fi not connected", sizeof(g_status.error) - 1);
+    strncpy(g_status.error, "Wi-Fi is not connected", sizeof(g_status.error) - 1);
     unlock();
     return;
   }
@@ -209,7 +210,8 @@ static void runInstall() {
     epaperResumeAfterOtaFailure();
     lock();
     g_status.updating = false;
-    strncpy(g_status.error, "Download start failed", sizeof(g_status.error) - 1);
+    strncpy(g_status.error, "HTTP/TLS download error (could not start GitHub download)",
+            sizeof(g_status.error) - 1);
     unlock();
     return;
   }
@@ -220,7 +222,7 @@ static void runInstall() {
     epaperResumeAfterOtaFailure();
     lock();
     g_status.updating = false;
-    snprintf(g_status.error, sizeof(g_status.error), "Download HTTP %d", code);
+    snprintf(g_status.error, sizeof(g_status.error), "HTTP/TLS download error (HTTP %d)", code);
     unlock();
     return;
   }
@@ -231,7 +233,8 @@ static void runInstall() {
     epaperResumeAfterOtaFailure();
     lock();
     g_status.updating = false;
-    strncpy(g_status.error, "Update.begin failed", sizeof(g_status.error) - 1);
+    snprintf(g_status.error, sizeof(g_status.error), "Flash Update.begin() failed: %s",
+             Update.errorString());
     unlock();
     return;
   }
@@ -273,12 +276,20 @@ static void runInstall() {
   }
   http.end();
 
-  if (!write_ok || written == 0 || (total > 0 && written != (size_t)total) || !Update.end(true)) {
+  const bool size_ok = write_ok && written > 0 && (total <= 0 || written == (size_t)total);
+  if (!size_ok || !Update.end(true)) {
+    const char *flash_err = Update.errorString();
     Update.abort();
     epaperResumeAfterOtaFailure();
     lock();
     g_status.updating = false;
-    strncpy(g_status.error, "Firmware write failed", sizeof(g_status.error) - 1);
+    if (!size_ok) {
+      snprintf(g_status.error, sizeof(g_status.error), "Firmware write failed: %s",
+               flash_err && flash_err[0] ? flash_err : "incomplete download");
+    } else {
+      snprintf(g_status.error, sizeof(g_status.error), "Flash Update.end() failed: %s",
+               flash_err && flash_err[0] ? flash_err : "unknown flash error");
+    }
     unlock();
     return;
   }
@@ -338,10 +349,25 @@ void otaUpdaterBegin() {
   g_mutex = xSemaphoreCreateMutex();
   memset(&g_status, 0, sizeof(g_status));
   strncpy(g_status.current_version, kFirmwareVersion, sizeof(g_status.current_version) - 1);
-  xTaskCreate(otaTask, "ota_upd", kOtaTaskStack, nullptr, 1, &g_task);
+  if (xTaskCreate(otaTask, "ota_upd", kOtaTaskStack, nullptr, 1, &g_task) != pdPASS) {
+    g_task = nullptr;
+    snprintf(g_status.error, sizeof(g_status.error),
+             "Not enough free heap to start OTA task (free: %u B)",
+             (unsigned)ESP.getFreeHeap());
+    Serial.println(g_status.error);
+  }
 }
 
 void otaRequestCheck() {
+  if (!g_task) {
+    lock();
+    g_status.checking = false;
+    snprintf(g_status.error, sizeof(g_status.error),
+             "Not enough free heap to start OTA task (free: %u B)",
+             (unsigned)ESP.getFreeHeap());
+    unlock();
+    return;
+  }
   lock();
   g_status.checking = true;
   g_status.error[0] = '\0';
@@ -349,20 +375,54 @@ void otaRequestCheck() {
   g_check_requested = true;
 }
 
+static void setInstallErrorLocked(const char *msg) {
+  strncpy(g_status.error, msg ? msg : "", sizeof(g_status.error) - 1);
+  g_status.error[sizeof(g_status.error) - 1] = '\0';
+}
+
 bool otaRequestInstall() {
+  if (!wifiIsConnected()) {
+    lock();
+    setInstallErrorLocked("Wi-Fi is not connected");
+    unlock();
+    return false;
+  }
+
   lock();
-  bool ok = !g_status.updating && !g_status.checking && g_status.update_available &&
-            g_status.download_url[0] != '\0';
-  if (ok) {
-    g_status.updating = true;
-    g_status.progress = 0;
-    g_status.error[0] = '\0';
+  if (!g_task) {
+    char heap_err[160];
+    snprintf(heap_err, sizeof(heap_err), "Not enough free heap to start OTA task (free: %u B)",
+             (unsigned)ESP.getFreeHeap());
+    setInstallErrorLocked(heap_err);
+    unlock();
+    return false;
   }
+  if (g_status.updating) {
+    setInstallErrorLocked("An OTA update is already in progress");
+    unlock();
+    return false;
+  }
+  if (g_status.checking) {
+    setInstallErrorLocked("Update check is still running — please wait a moment");
+    unlock();
+    return false;
+  }
+  if (!g_status.update_available) {
+    setInstallErrorLocked("No newer GitHub release found (run Check for Update first)");
+    unlock();
+    return false;
+  }
+  if (g_status.download_url[0] == '\0') {
+    setInstallErrorLocked("Release is missing firmware.ota.bin download URL");
+    unlock();
+    return false;
+  }
+  g_status.updating = true;
+  g_status.progress = 0;
+  g_status.error[0] = '\0';
   unlock();
-  if (ok) {
-    g_install_requested = true;
-  }
-  return ok;
+  g_install_requested = true;
+  return true;
 }
 
 OtaStatus otaStatusSnapshot() {

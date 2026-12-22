@@ -8,6 +8,7 @@
 #include <gdey/GxEPD2_420_GDEY042T81.h>
 #include <math.h>
 #include <qrcode.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "alerts.h"
@@ -125,8 +126,33 @@ static void drawUpdateIcon(int16_t x, int16_t y) {
   g_display.fillTriangle(x + 2, y + 8, x + 11, y + 8, x + 6, y + 14, GxEPD_BLACK);
 }
 
+static void drawWifiFanArc(int16_t cx, int16_t by, int16_t r_inner, int16_t r_outer) {
+  const int16_t pad = r_outer + 1;
+  for (int16_t y = (int16_t)(by - pad); y < by; y++) {
+    for (int16_t x = (int16_t)(cx - pad); x <= (int16_t)(cx + pad); x++) {
+      const int16_t dx = (int16_t)(x - cx);
+      const int16_t dy = (int16_t)(y - by);
+      if (dy >= 0 || abs(dx) > abs(dy)) {
+        continue;
+      }
+      const float dist = sqrtf((float)dx * (float)dx + (float)dy * (float)dy);
+      if (dist >= (float)r_inner - 0.35f && dist <= (float)r_outer + 0.35f) {
+        g_display.drawPixel(x, y, GxEPD_BLACK);
+      }
+    }
+  }
+  // Rounded endcaps at ±45° so the 2 px fan stays crisp on 1-bit e-paper.
+  const float mid = 0.5f * (float)(r_inner + r_outer);
+  const float c = mid * 0.70710678f;
+  g_display.fillCircle((int16_t)lroundf((float)cx - c), (int16_t)lroundf((float)by - c), 1,
+                       GxEPD_BLACK);
+  g_display.fillCircle((int16_t)lroundf((float)cx + c), (int16_t)lroundf((float)by - c), 1,
+                       GxEPD_BLACK);
+}
+
 static void drawWifiIcon(int16_t cx, int16_t cy, bool connected, int8_t rssi) {
-  g_display.fillCircle(cx, cy + 7, 2, GxEPD_BLACK);
+  const int16_t by = (int16_t)(cy + 11);
+  g_display.fillCircle(cx, by, 2, GxEPD_BLACK);
   int bars = 0;
   if (connected) {
     if (rssi >= -55) {
@@ -136,21 +162,21 @@ static void drawWifiIcon(int16_t cx, int16_t cy, bool connected, int8_t rssi) {
     } else {
       bars = 1;
     }
+  } else {
+    bars = 3;
   }
   if (bars >= 1) {
-    g_display.drawCircleHelper(cx, cy + 7, 6, 0x1 | 0x2, GxEPD_BLACK);
+    drawWifiFanArc(cx, by, 6, 7);
   }
   if (bars >= 2) {
-    g_display.drawCircleHelper(cx, cy + 7, 10, 0x1 | 0x2, GxEPD_BLACK);
+    drawWifiFanArc(cx, by, 10, 11);
   }
   if (bars >= 3) {
-    g_display.drawCircleHelper(cx, cy + 7, 14, 0x1 | 0x2, GxEPD_BLACK);
+    drawWifiFanArc(cx, by, 14, 15);
   }
   if (!connected) {
-    g_display.drawCircleHelper(cx, cy + 7, 6, 0x1 | 0x2, GxEPD_BLACK);
-    g_display.drawCircleHelper(cx, cy + 7, 10, 0x1 | 0x2, GxEPD_BLACK);
-    g_display.drawLine(cx - 10, cy - 6, cx + 10, cy + 10, GxEPD_BLACK);
-    g_display.drawLine(cx - 9, cy - 6, cx + 11, cy + 10, GxEPD_BLACK);
+    g_display.drawLine(cx - 9, by - 16, cx + 8, by + 1, GxEPD_BLACK);
+    g_display.drawLine(cx - 8, by - 16, cx + 9, by + 1, GxEPD_BLACK);
   }
 }
 
@@ -299,7 +325,7 @@ static void renderDashboard(const AppState &st) {
   g_display.print(line[0] ? line : "--:--");
 
   // Top-right: optional update icon, warning triangle, then Wi-Fi.
-  // Wi-Fi is centered at x=378 (radius 14). Keep an 8 px gap so icons never overlap.
+  // Wi-Fi fan is centered at x=378 (~24 px wide, ~18 px tall). Keep an 8 px gap.
   int16_t icon_x = 338;
   if (r.valid && alerts.any) {
     drawWarningTriangle(icon_x, 4);
