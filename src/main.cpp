@@ -19,6 +19,9 @@ static uint32_t g_last_sensor = 0;
 static uint32_t g_last_history = 0;
 static uint32_t g_last_flush = 0;
 static uint32_t g_last_display = 0;
+static uint32_t g_boot_done_ms = 0;
+static bool g_initial_dashboard_drawn = false;
+static bool g_first_sensor = true;
 static uint32_t g_info_until = 0;
 static uint32_t g_touch_high_since = 0;
 static bool g_touch_long_fired = false;
@@ -149,6 +152,7 @@ void setup() {
 
   g_last_flush = millis();
   g_last_display = 0;
+  g_boot_done_ms = millis();
 }
 
 void loop() {
@@ -161,7 +165,8 @@ void loop() {
 
   uint32_t now = millis();
 
-  if (now - g_last_sensor >= kSensorIntervalMs) {
+  if (g_first_sensor || (now - g_last_sensor >= kSensorIntervalMs)) {
+    g_first_sensor = false;
     g_last_sensor = now;
     SensorReadings r{};
     if (sen55Read(r, settingsTempOffset())) {
@@ -189,6 +194,7 @@ void loop() {
     appStateSetPage(DisplayPage::Dashboard);
     epaperRequest(DisplayPage::Dashboard, false);
     g_last_display = now;
+    g_initial_dashboard_drawn = true;
   }
 
   TouchEvent te = touchEvent();
@@ -198,7 +204,15 @@ void loop() {
     resetWifiFromTouch();
   }
 
-  if (!st.ota_in_progress && !st.info_page_active && (now - g_last_display >= kDisplayIntervalMs)) {
+  st = appStateSnapshot();
+  if (!g_initial_dashboard_drawn && !st.ota_in_progress && !st.info_page_active &&
+      (st.readings.valid || (now - g_boot_done_ms) >= 5000)) {
+    g_initial_dashboard_drawn = true;
+    g_last_display = now;
+    appStateSetPage(DisplayPage::Dashboard);
+    epaperRequest(DisplayPage::Dashboard, false);
+  } else if (g_initial_dashboard_drawn && !st.ota_in_progress && !st.info_page_active &&
+             (now - g_last_display >= kDisplayIntervalMs)) {
     g_last_display = now;
     appStateSetPage(DisplayPage::Dashboard);
     epaperRequest(DisplayPage::Dashboard, false);

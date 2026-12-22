@@ -77,8 +77,20 @@ small{color:var(--mut)}
 .thactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
 .thactions button.btn{width:100%;max-width:calc((100% - 18px)/2);margin-top:0}
 .thactions #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
+.aqtop{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin:0 0 12px}
+.aqstatus{flex:1 1 280px;padding:12px 14px;border-radius:14px;font-weight:700;line-height:1.35;border:1px solid var(--line);background:#1d2b44;color:var(--txt)}
+.aqstatus.ok{background:#14532d;color:#dcfce7;border-color:#166534}
+.aqstatus.info{background:#78350f;color:#fde68a;border-color:#92400e}
+.aqstatus.warn{background:#7f1d1d;color:#fee2e2;border-color:#991b1b}
+.zoomseg{display:flex;background:#152033;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:0 0 auto}
+.zoomseg button{width:auto;margin:0;border:0;border-radius:0;background:transparent;color:var(--txt);padding:10px 14px;font-weight:700;cursor:pointer}
+.zoomseg button.act{background:var(--acc)}
+.derived{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.derived .card{padding:12px 14px}
+.derived .val{font-size:1.35rem;margin:2px 0 0}
+.statline{color:var(--mut);font-size:.78rem;margin-top:8px}
 @media(max-width:900px){
-  .grid,.thgrid{grid-template-columns:1fr}
+  .grid,.thgrid,.derived{grid-template-columns:1fr}
   .thactions button.btn{max-width:100%}
 }
 @media(max-width:640px){
@@ -109,6 +121,16 @@ small{color:var(--mut)}
 </header>
 <main>
   <section id="aq" class="tab act">
+    <div class="aqtop">
+      <div class="aqstatus ok" id="aqStatus">Air Quality: Good — All metrics optimal</div>
+      <div class="zoomseg" id="zoomSeg" role="group" aria-label="Chart zoom">
+        <button type="button" data-h="1">1 h</button>
+        <button type="button" data-h="6">6 h</button>
+        <button type="button" data-h="24" class="act">24 h</button>
+      </div>
+    </div>
+    <p class="lbl" id="derivedTitle" data-i18n="derived">Derived Climate</p>
+    <div class="derived" id="derived"></div>
     <div class="grid" id="cards"></div>
     <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()" data-i18n="exportCsv">Export 24h CSV</button></p>
   </section>
@@ -316,7 +338,14 @@ en:{
   infoPm25:"PM2.5 counts particles smaller than 2.5 µm. Fine particles are linked to respiratory and cardiovascular health.",
   infoPm4:"PM4.0 counts particles smaller than 4.0 µm. These respirable particles can enter the airways.",
   infoPm10:"PM10 counts particles smaller than 10 µm, including dust and pollen that can irritate the nose and throat.",
-  metricInfo:"About this metric"
+  metricInfo:"About this metric",
+  derived:"Derived Climate",dewPoint:"Dew Point",absHum:"Absolute Humidity",avg:"Avg",
+  infoDew:"Dew point is calculated from temperature and relative humidity. When indoor surfaces cool toward this temperature, condensation and mold risk rise.",
+  infoAbs:"Absolute humidity is the water mass in air (g/m³). Unlike relative humidity, it is useful for comparing indoor and outdoor air when deciding whether to ventilate.",
+  aqOk:"Air Quality: Good — All metrics optimal",
+  aqInfo:"Air Quality: Info — {m} outside optimal range",
+  aqWarn:"Air Quality: Warning — {m} above warning threshold",
+  aqWait:"Air Quality: Waiting for sensor readings"
 },
 de:{
   tabAq:"AirQuality",tabTh:"Schwellenwerte",tabSet:"Einstellungen",refreshEpd:"E-Paper aktualisieren",exportCsv:"24h CSV exportieren",
@@ -360,9 +389,19 @@ de:{
   infoPm25:"PM2.5 erfasst Partikel kleiner als 2,5 µm. Feinstaub ist mit Atemwegs- und Herz-Kreislauf-Belastung verbunden.",
   infoPm4:"PM4.0 erfasst Partikel kleiner als 4,0 µm. Diese lungengängigen Partikel können in die Atemwege gelangen.",
   infoPm10:"PM10 erfasst Partikel kleiner als 10 µm, darunter Staub und Pollen, die Nase und Rachen reizen können.",
-  metricInfo:"Info zu diesem Messwert"
+  metricInfo:"Info zu diesem Messwert",
+  derived:"Berechnete Raumluft-Werte",dewPoint:"Taupunkt",absHum:"Absolute Feuchte",avg:"Ø",
+  infoDew:"Der Taupunkt wird aus Temperatur und relativer Feuchte berechnet. Kühlen Oberflächen in diesen Bereich ab, steigen Kondensations- und Schimmelrisiko.",
+  infoAbs:"Die absolute Feuchte ist die Wassermenge in der Luft (g/m³). Anders als die relative Feuchte eignet sie sich zum Vergleich von Innen- und Außenluft beim Lüften.",
+  aqOk:"Raumluft: Gut — Alle Werte im optimalen Bereich",
+  aqInfo:"Raumluft: Hinweis — {m} außerhalb des Optimalbereichs",
+  aqWarn:"Raumluft: Warnung — {m} über Warnschwelle",
+  aqWait:"Raumluft: Warte auf Sensormesswerte"
 }};
 let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false, charts={};
+const ZOOM_KEY="aqs_chart_zoom";
+let chartZoomH=24;
+try{const z=Number(localStorage.getItem(ZOOM_KEY)); if(z===1||z===6||z===24) chartZoomH=z;}catch(e){}
 const $=id=>document.getElementById(id);
 function lang(){const v=settings.ui_lang||status.ui_lang||"en"; return v==="de"?"de":"en"}
 function t(k){const d=I18N[lang()]||I18N.en; return d[k]||I18N.en[k]||k}
@@ -445,20 +484,47 @@ function levelForValue(m,v){
   if(beyond(v, m.ilo?th[m.ilo]:null, m.ihi?th[m.ihi]:null)) return "info";
   return "ok";
 }
-function seriesOf(key){return history.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
+function visibleHistory(){
+  const n=history.length;
+  if(!n) return [];
+  const last=history[n-1];
+  const windowS=chartZoomH*3600;
+  if(ntpTs(last.ts)){
+    const t1=Number(last.ts);
+    const sliced=history.filter(s=>ntpTs(s.ts) && (t1-Number(s.ts))<=windowS && Number(s.ts)<=t1);
+    if(sliced.length) return sliced;
+  }
+  const count=Math.min(n, chartZoomH*60);
+  return history.slice(n-count);
+}
+function seriesOf(key){return visibleHistory().map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(v))}
 function minMax(arr){
   if(!arr.length) return ["--","--"];
   return [Math.min(...arr), Math.max(...arr)];
 }
+function statsOf(m){
+  const arr=seriesOf(m.k).map(x=>dispVal(m,x)).filter(v=>v!==null&&v!==undefined&&!Number.isNaN(Number(v))).map(Number);
+  if(!arr.length) return {min:"--",max:"--",avg:"--"};
+  const min=Math.min(...arr), max=Math.max(...arr);
+  const avg=arr.reduce((a,b)=>a+b,0)/arr.length;
+  return {min,max,avg};
+}
 function ntpTs(ts){return Number(ts)>=1700000000}
 function histMeta(){
-  const n=history.length;
+  const vis=visibleHistory();
+  const n=vis.length;
   if(n<1) return {ntp:false,spanS:0,t0:0,t1:0,n:0};
-  const first=history[0], last=history[n-1];
+  const first=vis[0], last=vis[n-1];
   if(ntpTs(first.ts) && ntpTs(last.ts) && Number(last.ts)>=Number(first.ts)){
     return {ntp:true,spanS:Math.max(60, Number(last.ts)-Number(first.ts)), t0:Number(first.ts), t1:Number(last.ts), n};
   }
   return {ntp:false,spanS:Math.max(60,(n-1)*60), t0:0, t1:n-1, n};
+}
+function zoomSpanLabel(){
+  const meta=histMeta();
+  const want=chartZoomH*3600;
+  if(meta.n<2 || meta.spanS+30<want) return spanLabel(meta.spanS||60);
+  return t("spanH").replace("{n}", String(chartZoomH));
 }
 function spanLabel(spanS){
   const mins=Math.max(1, Math.round(spanS/60));
@@ -503,12 +569,13 @@ function metricInfo(m){
 function chart(key,m){
   const w=640,h=200,pl=42,pr=10,pt=10,pb=24;
   const meta=histMeta();
+  const vis=visibleHistory();
   const pts=[];
-  history.forEach((s,i)=>{
+  vis.forEach((s,i)=>{
     const raw=s[key];
     if(raw===null||raw===undefined||Number.isNaN(Number(raw))) return;
     const v=dispVal(m, raw);
-    let frac=history.length<2?0:i/(history.length-1);
+    let frac=vis.length<2?0:i/(vis.length-1);
     if(meta.ntp && ntpTs(s.ts) && meta.t1>meta.t0) frac=(Number(s.ts)-meta.t0)/(meta.t1-meta.t0);
     pts.push({i,s,raw:Number(raw),v,frac});
   });
@@ -633,25 +700,73 @@ function bindCharts(){
     svg.ontouchmove=e=>{showTip(svg,e);};
   });
 }
+function metricFlagNames(flags){
+  const keys=[["temp","Temp"],["humidity","Humidity"],["voc","VOC Index"],["nox","NOx Index"],["pm1","PM1.0"],["pm25","PM2.5"],["pm4","PM4.0"],["pm10","PM10"]];
+  if(!flags) return "";
+  return keys.filter(k=>flags[k[0]]).map(k=>k[1]).join(", ");
+}
+function renderAqChrome(){
+  const box=$("aqStatus");
+  if(box){
+    let cls="aqstatus ok", text=t("aqOk");
+    if(!status.valid){ cls="aqstatus"; text=t("aqWait"); }
+    else if(status.overall_status==="warn" || (status.alerts&&status.alerts.any)){
+      cls="aqstatus warn";
+      text=t("aqWarn").replace("{m}", metricFlagNames(status.alerts)||"—");
+    }else if(status.overall_status==="info" || (status.info_alerts&&status.info_alerts.any)){
+      cls="aqstatus info";
+      text=t("aqInfo").replace("{m}", metricFlagNames(status.info_alerts)||"—");
+    }
+    if(box.className!==cls) box.className=cls;
+    if(box.textContent!==text) box.textContent=text;
+  }
+  document.querySelectorAll("#zoomSeg button").forEach(btn=>{
+    btn.classList.toggle("act", Number(btn.dataset.h)===chartZoomH);
+  });
+  const dew=status.dew_point;
+  const dewShown=(dew===null||dew===undefined||Number.isNaN(Number(dew)))?"--":fmt(isF()?cToF(dew):dew,1);
+  const dewUnit=isF()?"°F":"°C";
+  const ah=status.abs_humidity;
+  const ahShown=(ah===null||ah===undefined||Number.isNaN(Number(ah)))?"--":fmt(ah,1);
+  const derived=$("derived");
+  if(derived){
+    derived.innerHTML=`<div class="card"><div class="mhead"><div class="lbl">${t("dewPoint")}</div>
+      <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
+      <div class="mpop" role="note">${t("infoDew")}</div></div>
+      <div class="val">${dewShown} <small>${dewUnit}</small></div></div>
+      <div class="card"><div class="mhead"><div class="lbl">${t("absHum")}</div>
+      <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
+      <div class="mpop" role="note">${t("infoAbs")}</div></div>
+      <div class="val">${ahShown} <small>g/m³</small></div></div>`;
+  }
+}
+function setChartZoom(h){
+  h=Number(h);
+  if(h!==1&&h!==6&&h!==24) h=24;
+  chartZoomH=h;
+  try{localStorage.setItem(ZOOM_KEY, String(h));}catch(e){}
+  renderCards();
+}
 function renderCards(){
   closePops();
+  renderAqChrome();
   $("cards").innerHTML=METRICS.map(m=>{
     const v=status[m.k];
     const shown=dispVal(m,v);
     const level=levelFor(m,v);
-    const mm=minMax(seriesOf(m.k).map(x=>dispVal(m,x)));
+    const stt=statsOf(m);
     const badge=level==="warn"?"alert":(level==="info"?"info":"ok");
     const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
-    const meta=histMeta();
+    const d=m.k==="temperature"?1:m.d;
     return `<div class="card"><div class="mhead"><div class="lbl">${m.l}</div>
       <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
       <div class="mpop" role="note">${metricInfo(m)}</div></div>
       <div class="val">${fmt(shown,m.d)} <small>${unitOf(m)}</small></div>
       <div class="scale">${m.scale?`${t("scale")} ${m.scale}`:"&nbsp;"}</div>
       <span class="badge ${badge}">${label}</span>
-      <div class="scale">${spanLabel(meta.spanS)} · ${thSummary(m)}</div>
+      <div class="scale">${zoomSpanLabel()} · ${thSummary(m)}</div>
       <div class="chartwrap">${chart(m.k,m)}<div class="charttip"></div></div>
-      <div class="meta"><span>${t("min")} ${fmt(mm[0],m.d)}</span><span>${t("max")} ${fmt(mm[1],m.d)}</span></div></div>`;
+      <div class="statline">${t("min")} ${fmt(stt.min,d)} · ${t("max")} ${fmt(stt.max,d)} · ${t("avg")} ${fmt(stt.avg,d)} ${unitOf(m)}</div></div>`;
   }).join("");
   bindMetricInfo();
   bindCharts();
@@ -949,6 +1064,7 @@ function uploadFw(){
   const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
 }
 document.addEventListener("click", e=>{ if(!e.target.closest(".mhead") && !e.target.closest("#hystInfoBtn") && !e.target.closest("#hystInfo")) closePops(); });
+document.querySelectorAll("#zoomSeg button").forEach(btn=>{ btn.onclick=()=>setChartZoom(btn.dataset.h); });
 renderThresholdCards();
 applyI18n();
 loadStatus(); loadSettings(); loadHistory();
@@ -979,7 +1095,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.2.2</p>
+<p>Firmware v2.3.0</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>

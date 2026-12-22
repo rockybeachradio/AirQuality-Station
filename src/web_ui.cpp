@@ -11,6 +11,7 @@
 
 #include "alerts.h"
 #include "app_state.h"
+#include "climate.h"
 #include "config.h"
 #include "epaper.h"
 #include "history.h"
@@ -73,6 +74,25 @@ static void sendNoStore() {
   g_server.sendHeader("Pragma", "no-cache");
 }
 
+static void jsonNumOrNull(char *dst, size_t len, bool valid, float value) {
+  if (!valid || isnan(value)) {
+    snprintf(dst, len, "null");
+    return;
+  }
+  snprintf(dst, len, "%.1f", value);
+}
+
+static void jsonAlertFlags(char *dst, size_t len, const AlertFlags &flags) {
+  snprintf(dst, len,
+           "{\"any\":%s,\"temp\":%s,\"humidity\":%s,\"voc\":%s,\"nox\":%s,"
+           "\"pm1\":%s,\"pm25\":%s,\"pm4\":%s,\"pm10\":%s}",
+           flags.any ? "true" : "false", flags.temp ? "true" : "false",
+           flags.humidity ? "true" : "false", flags.voc ? "true" : "false",
+           flags.nox ? "true" : "false", flags.pm1 ? "true" : "false",
+           flags.pm25 ? "true" : "false", flags.pm4 ? "true" : "false",
+           flags.pm10 ? "true" : "false");
+}
+
 static void handleRoot() {
   if (!requireAuth()) {
     return;
@@ -106,6 +126,7 @@ static void handleStatus() {
   jsonEscape(mac, sizeof(mac), st.mac);
   OtaStatus ota = otaStatusSnapshot();
   AlertFlags alerts = alertsSnapshot();
+  AlertFlags info_alerts = infoAlertsSnapshot();
   static char latest[48];
   static char dl[520];
   static char ota_err[200];
@@ -116,11 +137,22 @@ static void handleStatus() {
   char temp_unit[4];
   jsonEscape(ui_lang, sizeof(ui_lang), cfg.ui_lang);
   jsonEscape(temp_unit, sizeof(temp_unit), cfg.temp_unit);
+  char dew_point[16];
+  char abs_humidity[16];
+  jsonNumOrNull(dew_point, sizeof(dew_point), st.readings.valid,
+                climateDewPointC(st.readings.temperature, st.readings.humidity));
+  jsonNumOrNull(abs_humidity, sizeof(abs_humidity), st.readings.valid,
+                climateAbsHumidity(st.readings.temperature, st.readings.humidity));
+  static char alerts_json[192];
+  static char info_alerts_json[192];
+  jsonAlertFlags(alerts_json, sizeof(alerts_json), alerts);
+  jsonAlertFlags(info_alerts_json, sizeof(info_alerts_json), info_alerts);
   static char json[kJsonStatusBytes];
   snprintf(json, sizeof(json),
            "{\"device\":\"%s\",\"firmware\":\"%s\",\"valid\":%s,"
            "\"pm1\":%.1f,\"pm25\":%.1f,\"pm4\":%.1f,\"pm10\":%.1f,"
            "\"humidity\":%.1f,\"temperature\":%.1f,\"voc\":%.0f,\"nox\":%.0f,"
+           "\"dew_point\":%s,\"abs_humidity\":%s,"
            "\"temp_offset\":%.1f,\"full_refresh_every\":%u,"
            "\"rssi\":%d,\"uptime\":%lu,\"wifi\":%s,\"mqtt\":%s,\"ap\":%s,"
            "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u,"
@@ -128,8 +160,7 @@ static void handleStatus() {
            "\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,\"humidity_max\":%.1f,"
            "\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,\"pm25_max\":%.1f,"
            "\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
-           "\"alerts\":{\"any\":%s,\"temp\":%s,\"humidity\":%s,\"voc\":%s,\"nox\":%s,"
-           "\"pm1\":%s,\"pm25\":%s,\"pm4\":%s,\"pm10\":%s},"
+           "\"alerts\":%s,\"info_alerts\":%s,\"overall_status\":\"%s\","
            "\"thresholds\":{\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,"
            "\"humidity_max\":%.1f,\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,"
            "\"pm25_max\":%.1f,\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
@@ -141,24 +172,20 @@ static void handleStatus() {
            "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"download_url\":\"%s\"}}",
            kHostname, kFirmwareVersion, st.readings.valid ? "true" : "false", st.readings.pm1,
            st.readings.pm25, st.readings.pm4, st.readings.pm10, st.readings.humidity,
-           st.readings.temperature, st.readings.voc, st.readings.nox, cfg.temp_offset_c,
-           (unsigned)cfg.full_refresh_every, (int)st.rssi,
+           st.readings.temperature, st.readings.voc, st.readings.nox, dew_point, abs_humidity,
+           cfg.temp_offset_c, (unsigned)cfg.full_refresh_every, (int)st.rssi,
            (unsigned long)((millis() - st.boot_ms) / 1000), st.wifi_connected ? "true" : "false",
            st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false", ip, ssid, mac,
            (unsigned)historyCount(), ui_lang, temp_unit, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
            cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
-           cfg.pm10_max, alerts.any ? "true" : "false", alerts.temp ? "true" : "false",
-           alerts.humidity ? "true" : "false", alerts.voc ? "true" : "false",
-           alerts.nox ? "true" : "false", alerts.pm1 ? "true" : "false",
-           alerts.pm25 ? "true" : "false", alerts.pm4 ? "true" : "false",
-           alerts.pm10 ? "true" : "false", cfg.temp_min, cfg.temp_max, cfg.humidity_min,
-           cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
-           cfg.pm10_max, cfg.temp_info_min, cfg.temp_info_max, cfg.humidity_info_min,
-           cfg.humidity_info_max, cfg.voc_info_max, cfg.nox_info_max, cfg.pm1_info_max,
-           cfg.pm25_info_max, cfg.pm4_info_max, cfg.pm10_info_max, cfg.hysteresis_pct,
-           ota.current_version, latest,
-           ota.update_available ? "true" : "false", ota.checking ? "true" : "false",
-           ota.updating ? "true" : "false", (unsigned)ota.progress, ota_err, dl);
+           cfg.pm10_max, alerts_json, info_alerts_json, alertsOverallStatus(), cfg.temp_min,
+           cfg.temp_max, cfg.humidity_min, cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max,
+           cfg.pm25_max, cfg.pm4_max, cfg.pm10_max, cfg.temp_info_min, cfg.temp_info_max,
+           cfg.humidity_info_min, cfg.humidity_info_max, cfg.voc_info_max, cfg.nox_info_max,
+           cfg.pm1_info_max, cfg.pm25_info_max, cfg.pm4_info_max, cfg.pm10_info_max,
+           cfg.hysteresis_pct, ota.current_version, latest, ota.update_available ? "true" : "false",
+           ota.checking ? "true" : "false", ota.updating ? "true" : "false", (unsigned)ota.progress,
+           ota_err, dl);
   sendJson(200, json);
 }
 
