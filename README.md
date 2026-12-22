@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.2.1`):** RAM **31.9%** (104,504 / 327,680 B), Flash **46.9%** (1,476,063 / 3,145,728 B)
+- **Resource usage (`v2.2.2`):** RAM **32.0%** (104,776 / 327,680 B), Flash **47.7%** (1,500,203 / 3,145,728 B)
 
 ---
 
@@ -36,7 +36,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
 - **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full three-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
-- **Graphical WebUI (`v2.2.1`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with complete units, 24 h SVG trends, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps.
+- **Graphical WebUI (`v2.2.2`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with English/German language, °C/°F display conversion, larger 2-column 24 h charts, hover tooltips, metric info popovers, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
 - **Two-level thresholds:** Info and Warn limits are stored in NVS. The Thresholds tab shows each metric as a card with an Optimal pill and an aligned Info/Warn Min/Max matrix. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
 - **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI, or check/install the latest GitHub Release (`firmware.ota.bin`) with live progress
@@ -80,7 +80,7 @@ The AirQuality tab shows one live card per SEN55 channel, with the current value
 
 The Thresholds tab presents each metric as a card with an **Optimal** recommendation pill and aligned **Info** / **Warn** rows. Temperature and humidity use editable `Min`/`Max` limits. VOC, NOx, and PM1.0–PM10 use a `Max` limit; VOC and NOx cards show a `1–500` scale badge. Warn limits drive the e-paper alerts, MQTT, and Homey `alerts` flags. Info limits are WebUI guidance.
 
-Hysteresis is configurable in the action bar at the bottom of the tab. The circular **`(i)`** button opens an inline explanation of how hysteresis keeps alerts from flickering when a reading sits on a threshold. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
+Hysteresis is configurable in its own card in the thresholds grid. The circular **`(i)`** button opens an inline explanation of how hysteresis keeps alerts from flickering when a reading sits on a threshold. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
 
 ### Settings
 

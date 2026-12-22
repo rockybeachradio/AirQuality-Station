@@ -548,9 +548,20 @@ function bindMetricInfo(){
     const pop=btn.parentElement.querySelector(".mpop");
     const card=btn.closest(".card");
     const open=()=>{ closePops(); pop.classList.add("show"); btn.setAttribute("aria-expanded","true"); placePop(pop, card); };
-    btn.onclick=e=>{ e.stopPropagation(); if(pop.classList.contains("show")) closePops(); else open(); };
-    btn.onmouseenter=()=>{ if(window.matchMedia("(hover:hover)").matches) open(); };
-    btn.parentElement.onmouseleave=()=>{ if(window.matchMedia("(hover:hover)").matches) closePops(); };
+    btn.onclick=e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      // A tap also fires mouseenter on some browsers; keep the popover open.
+      if(btn.dataset.hoverOpen==="1"){ btn.dataset.hoverOpen="0"; open(); return; }
+      if(pop.classList.contains("show")) closePops(); else open();
+    };
+    btn.onmouseenter=()=>{
+      if(window.matchMedia("(hover:hover)").matches){ btn.dataset.hoverOpen="1"; open(); }
+    };
+    btn.parentElement.onmouseleave=()=>{
+      btn.dataset.hoverOpen="0";
+      if(window.matchMedia("(hover:hover)").matches) closePops();
+    };
   });
 }
 function hideTip(wrap){
@@ -572,8 +583,7 @@ function showTip(svg, ev){
   const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
   const tip=wrap.querySelector(".charttip");
   const when=tooltipTime(best.s, best.i, st.meta);
-  const parts=when.split(", ");
-  tip.innerHTML=`<b>${parts[0]||when}</b>${parts[1]?parts[1]+"<br>":"<br>"}${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
+  tip.innerHTML=`<b>${when}</b>${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
   tip.classList.add("show");
   const px=(best.x/st.w)*rect.width, py=(best.y/st.h)*rect.height;
   let left=px+12, top=Math.max(8, py-18);
