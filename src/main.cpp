@@ -10,6 +10,7 @@
 #include "ota_updater.h"
 #include "sen55.h"
 #include "settings.h"
+#include "touch_input.h"
 #include "web_ui.h"
 #include "webhook.h"
 #include "wifi_portal.h"
@@ -23,6 +24,15 @@ static uint32_t g_touch_high_since = 0;
 static bool g_touch_long_fired = false;
 static bool g_touch_armed = false;
 static uint32_t g_touch_idle_since = 0;
+
+int touchRawLevel() { return digitalRead(kPinTouch) == HIGH ? 1 : 0; }
+
+bool touchIsPressed() {
+  const int raw = digitalRead(kPinTouch);
+  return raw == (kTouchActiveHigh ? HIGH : LOW);
+}
+
+bool touchIsArmed() { return g_touch_armed; }
 
 static void setupWatchdog() {
   esp_task_wdt_config_t cfg = {

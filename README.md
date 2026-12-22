@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.2.2`):** RAM **32.0%** (104,776 / 327,680 B), Flash **47.7%** (1,500,203 / 3,145,728 B)
+- **Resource usage (`v2.2.2`):** RAM **32.0%** (104,776 / 327,680 B), Flash **47.7%** (1,501,759 / 3,145,728 B)
 
 ---
 
@@ -153,6 +153,7 @@ Command topics:
 | `GET` | `/api/history` | 24 h ring buffer as JSON |
 | `POST` | `/api/refresh` | Trigger an immediate full E-Paper refresh |
 | `GET`/`POST` | `/api/settings` | Read or update Wi-Fi, MQTT, webhook, Warn and Info thresholds, network, WebUI auth, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
+| `GET` | `/api/touch` | Live GPIO3 touch diagnostic: `{"pressed":bool,"raw":0/1,"armed":bool}` |
 | `GET` | `/api/wifi/scan` | Cached nearby SSIDs as `[{"ssid":"...","rssi":-55,"secure":true}]` (no blocking radio scan) |
 | `GET` | `/api/wifi/scan?rescan=1` | Start a non-blocking async rescan; returns `{"scanning":true,"networks":[...]}` |
 | `GET` | `/api/wifi/scan?status=1` | Async scan status: `{"scanning":bool,"networks":[...]}` |
@@ -165,7 +166,7 @@ Command topics:
 | `POST` | `/api/config/import` | Apply a JSON config backup to NVS |
 | `POST` | `/update` | HTTP OTA firmware upload (`firmware.ota.bin` multipart) |
 
-When a WebUI password is set, `/`, `/api/settings`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, and `/api/config/import` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `alerts`, `thresholds` (including `hysteresis_pct`), and `ota` objects while keeping all v2.0.0 fields.
+When a WebUI password is set, `/`, `/api/settings`, `/api/touch`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, and `/api/config/import` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `alerts`, `thresholds` (including `hysteresis_pct`), and `ota` objects while keeping all v2.0.0 fields.
 
 ---
 

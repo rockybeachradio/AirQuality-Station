@@ -218,6 +218,10 @@ small{color:var(--mut)}
         <select id="fan_auto_clean"><option value="1" data-i18n="fanOn">On (every 7 days)</option><option value="0" data-i18n="off">Off</option></select>
         <button class="btn" type="submit" data-i18n="saveDisp">Save display</button>
         <button class="btn sec" type="button" onclick="cleanFan()" data-i18n="cleanFan">Clean SEN55 Fan Now</button>
+        <div class="meta" style="margin-top:12px;align-items:center">
+          <span data-i18n="touchBtn">Touch Button (GPIO3)</span>
+          <span class="pill" id="touchPill">Idle · LOW</span>
+        </div>
         <small id="dispMsg"></small>
       </form>
 
@@ -284,6 +288,7 @@ en:{
   whCard:"Webhook Settings (Homey Pro)",intervalS:"Interval (seconds)",saveWh:"Save webhook",
   dispCard:"Display & Calibration",tempOffset:"Temp software offset (°C)",fullRefresh:"Full-refresh interval (updates)",
   fanAuto:"Automatic SEN55 fan cleaning",fanOn:"On (every 7 days)",saveDisp:"Save display",cleanFan:"Clean SEN55 Fan Now",
+  touchBtn:"Touch Button (GPIO3)",touchPressed:"Pressed",touchIdle:"Idle",touchNotArmed:"(not armed)",
   cfgCard:"Configuration Backup",exportCfg:"Export Config (JSON)",importCfg:"Import Config (JSON)",
   otaCard:"Firmware Update (OTA)",checkOta:"Check for Update on GitHub",otaHint:"GitHub release status will appear here.",
   updateNow:"Update Now",manualOta:"Manual firmware.ota.bin upload",dropFw:"Drop firmware.ota.bin here or click to choose",
@@ -326,6 +331,7 @@ de:{
   whCard:"Webhook-Einstellungen (Homey Pro)",intervalS:"Intervall (Sekunden)",saveWh:"Webhook speichern",
   dispCard:"Display & Kalibrierung",tempOffset:"Temp-Softwareoffset (°C)",fullRefresh:"Vollaktualisierung (Updates)",
   fanAuto:"Automatische SEN55-Lüfterreinigung",fanOn:"Ein (alle 7 Tage)",saveDisp:"Display speichern",cleanFan:"SEN55-Lüfter jetzt reinigen",
+  touchBtn:"Touch-Button (GPIO3)",touchPressed:"Gedrückt",touchIdle:"Nicht gedrückt",touchNotArmed:"(nicht bereit)",
   cfgCard:"Konfigurationssicherung",exportCfg:"Konfiguration exportieren (JSON)",importCfg:"Konfiguration importieren (JSON)",
   otaCard:"Firmware-Update (OTA)",checkOta:"Auf GitHub nach Update suchen",otaHint:"Der GitHub-Release-Status erscheint hier.",
   updateNow:"Jetzt aktualisieren",manualOta:"Manueller Upload von firmware.ota.bin",dropFw:"firmware.ota.bin hier ablegen oder klicken",
@@ -390,9 +396,34 @@ function showTab(id){
   $("tabTh").classList.toggle("act",id==="th");
   $("tabSet").classList.toggle("act",id==="set");
   closePops();
+  if(id==="set") startTouchPoll(); else stopTouchPoll();
   if(id==="aq"){ loadStatus(); renderCards(); }
   if(id==="th"){ renderThresholdCards(); fillThresholds(); }
   if(id==="set" && !wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
+}
+let touchTimer=null;
+function stopTouchPoll(){
+  if(touchTimer){ clearInterval(touchTimer); touchTimer=null; }
+}
+function startTouchPoll(){
+  stopTouchPoll();
+  pollTouch();
+  touchTimer=setInterval(pollTouch, 500);
+}
+async function pollTouch(){
+  if(!$("set").classList.contains("act")) return;
+  try{
+    const s=await fetch("/api/touch").then(r=>r.json());
+    const pill=$("touchPill");
+    if(!pill) return;
+    const pressed=!!s.pressed;
+    const raw=Number(s.raw)===1?"HIGH":"LOW";
+    let txt=(pressed?t("touchPressed"):t("touchIdle"))+" · "+raw;
+    if(s.armed===false) txt+=" "+t("touchNotArmed");
+    setTxt("touchPill", txt);
+    const cls="pill"+(pressed?" on":"");
+    if(pill.className!==cls) pill.className=cls;
+  }catch(e){}
 }
 function beyond(v,lo,hi){
   if(v===null||v===undefined||Number.isNaN(v)) return false;

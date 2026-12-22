@@ -18,6 +18,7 @@
 #include "ota_updater.h"
 #include "sen55.h"
 #include "settings.h"
+#include "touch_input.h"
 #include "web_page.h"
 #include "webhook.h"
 #include "wifi_portal.h"
@@ -778,6 +779,18 @@ static void handleConfigImport() {
   sendJson(200, "{\"ok\":true}");
 }
 
+static void handleTouch() {
+  if (!requireAuth()) {
+    return;
+  }
+  const int raw = touchRawLevel();
+  const bool pressed = touchIsPressed();
+  char json[64];
+  snprintf(json, sizeof(json), "{\"pressed\":%s,\"raw\":%d,\"armed\":%s}", pressed ? "true" : "false",
+           raw, touchIsArmed() ? "true" : "false");
+  sendJson(200, json);
+}
+
 static void handleNotFound() {
   if (wifiIsApMode()) {
     handleCaptive();
@@ -793,6 +806,7 @@ void webBegin() {
   g_server.on("/api/refresh", HTTP_POST, handleRefresh);
   g_server.on("/api/settings", HTTP_GET, handleGetSettings);
   g_server.on("/api/settings", HTTP_POST, handlePostSettings);
+  g_server.on("/api/touch", HTTP_GET, handleTouch);
   g_server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
   g_server.on("/api/wifi/status", HTTP_GET, handleWifiStatus);
   g_server.on("/api/ota/check", HTTP_POST, handleOtaCheck);
