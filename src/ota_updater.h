@@ -6,7 +6,7 @@ struct OtaStatus {
   char current_version[16];
   char latest_version[24];
   char download_url[256];
-  char error[96];
+  char error[160];
   bool update_available;
   bool checking;
   bool updating;

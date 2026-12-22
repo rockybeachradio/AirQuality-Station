@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.3.0`):** RAM **32.2%** (105,440 / 327,680 B), Flash **48.1%** (1,512,327 / 3,145,728 B)
+- **Resource usage (`v2.3.1`):** RAM **32.4%** (106,176 / 327,680 B), Flash **48.3%** (1,519,507 / 3,145,728 B)
 
 ---
 
@@ -36,7 +36,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
 - **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full three-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
-- **Graphical WebUI (`v2.3.0`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with English/German language, °C/°F display conversion, overall air-quality status, dew point and absolute humidity, `1 h` / `6 h` / `24 h` chart zoom, Min/Max/Avg legends, larger 2-column charts, hover tooltips, metric info popovers, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
+- **Graphical WebUI (`v2.3.1`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with English/German language, °C/°F display conversion, overall air-quality status, dew point and absolute humidity, `1 h` / `6 h` / `24 h` chart zoom, Min/Max/Avg legends, larger 2-column charts, hover tooltips, metric info popovers that include live Info/Warn thresholds, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, CSV 24h history export on Settings, and GitHub OTA with automatic update checks plus detailed red error reasons. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
 - **Two-level thresholds:** Info and Warn limits are stored in NVS. The Thresholds tab shows each metric as a card with an Optimal pill and an aligned Info/Warn Min/Max matrix. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
 - **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI, or check/install the latest GitHub Release (`firmware.ota.bin`) with live progress
@@ -72,7 +72,7 @@ After the station joins the LAN, open **`http://airquality-station.local/`** (or
 
 ![WebUI AirQuality tab with live sensor cards, OK/Info/Warn badges, and 24-hour trend charts](docs/images/webui-airquality.png)
 
-The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** / **Warn**) and a `1 h` | `6 h` | `24 h` chart zoom selector. A **Derived Climate** strip shows dew point and absolute humidity calculated from temperature and relative humidity. Each SEN55 card then shows the current value, unit, a status badge (**OK** green, **Info** amber, **Warn** red), a trend chart for the selected window, and `Min · Max · Avg` (`Ø` in German). Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale. **Export 24h CSV** downloads the history ring buffer.
+The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** / **Warn**) that includes a zoomed OK/Info/Warn timeline computed in the browser from `/api/history` and the active thresholds, plus a `1 h` | `6 h` | `24 h` chart zoom selector. A **Derived Climate** strip shows dew point and absolute humidity calculated from temperature and relative humidity. Each SEN55 card then shows a white **Temperature** / **VOC** / **NOx** / PM heading, the current value and unit, a top-right status badge (**OK** green, **Info** amber, **Warn** red), a trend chart for the selected window, and `Min · Max · Avg` (`Ø` in German). The circular `(i)` popover explains the metric and lists the live Info and Warn thresholds. Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale.
 
 ### Thresholds
 
@@ -80,7 +80,7 @@ The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** /
 
 The Thresholds tab presents each metric as a card with an **Optimal** recommendation pill and aligned **Info** / **Warn** rows. Temperature and humidity use editable `Min`/`Max` limits. VOC, NOx, and PM1.0–PM10 use a `Max` limit; VOC and NOx cards show a `1–500` scale badge. Warn limits drive the e-paper alerts, MQTT, and Homey `alerts` flags. Info limits are WebUI guidance.
 
-Hysteresis is configurable in its own card in the thresholds grid. The circular **`(i)`** button opens an inline explanation of how hysteresis keeps alerts from flickering when a reading sits on a threshold. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
+Hysteresis is configurable in its own card in the thresholds grid. The circular **`(i)`** button opens the same floating popover used on AirQuality cards and explains how hysteresis keeps alerts from flickering when a reading sits on a threshold. Temperature and Humidity keep **Min** / **Max** headers; VOC, NOx, and PM rows omit the unused `Max` label. Each input shows its unit inline. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
 
 ### Settings
 
@@ -96,9 +96,8 @@ The Settings tab groups the station configuration into cards:
 - **Display:** temperature software offset and full-refresh interval
 - **SEN55 Auto-Clean:** automatic fan cleaning every 7 days, plus **Clean SEN55 Fan Now**
 - **Configuration Backup:** JSON export/import of NVS settings (secrets omitted)
-- **Firmware Update:** one-click GitHub Release OTA (`firmware.ota.bin`) with live progress, or a manual upload
-
-CSV history export is available from the AirQuality tab.
+- **History Export:** **CSV 24h** download of the history ring buffer
+- **Firmware Update:** opening Settings automatically checks GitHub Releases; one-click OTA (`firmware.ota.bin`) shows live progress or a detailed red error, and a manual upload remains available
 
 ---
 

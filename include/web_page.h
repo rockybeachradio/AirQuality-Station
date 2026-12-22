@@ -29,9 +29,13 @@ main{padding:16px;max-width:1440px;margin:auto}
 .card h2{margin:0 0 10px;font-size:1rem}
 .lbl{color:var(--mut);font-size:.8rem}.val{font-size:1.7rem;font-weight:800;margin:4px 0}
 .meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:.75rem;margin-top:6px}
-.badge{font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
+.badge{font-size:13px;padding:4px 12px;border-radius:999px;font-weight:700;flex-shrink:0;line-height:1.2}
+.aqhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+.aqhead .mhead{min-width:0;flex:1}
+.card h2.aqtitle,.aqtitle{margin:0;font-size:18px;font-weight:700;color:#ffffff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ok{background:#14532d;color:#bbf7d0}.info{background:#78350f;color:#fde68a}.alert{background:#7f1d1d;color:#fecaca}
 svg.chart{width:100%;height:200px;display:block;margin-top:8px;background:#0e1728;border-radius:8px;touch-action:none}
+svg.chart.aqoverall{height:148px;margin-top:10px}
 label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
 input,select,button{font-size:16px;touch-action:manipulation}
 input,select,button.btn{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--txt)}
@@ -45,6 +49,9 @@ button.sec{background:#1d2b44}
 .bar{height:8px;background:#0e1728;border-radius:99px;overflow:hidden;margin-top:10px}
 .bar>i{display:block;height:100%;width:0;background:var(--acc)}
 .fwver{font-size:1.15rem;font-weight:800;margin:0 0 12px}
+#otaVer{font-size:13px;font-weight:500;color:var(--mut);margin:0 0 12px}
+#ghOtaMsg.otaerr,#ghOtaMsg{display:block}
+#ghOtaMsg.otaerr{color:#ef4444;font-weight:700}
 small{color:var(--mut)}
 .scale{color:var(--mut);font-size:.75rem;min-height:1.1em;margin-top:-2px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
@@ -56,20 +63,20 @@ small{color:var(--mut)}
 .unitbadge{font-size:.72rem;padding:3px 8px;border-radius:999px;background:#1d2b44;color:#93c5fd;font-weight:700;white-space:nowrap}
 .optpill{display:inline-block;color:var(--mut);font-size:.78rem;background:#0e1728;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:0 0 12px}
 .thmx{display:grid;gap:8px 10px;align-items:center;min-width:0}
-.thmx.mm{grid-template-columns:56px 1fr 1fr}
-.thmx.mx{grid-template-columns:56px 1fr}
+.thmx.mm{grid-template-columns:56px auto auto}
+.thmx.mx{grid-template-columns:56px auto}
 .thcol{color:var(--mut);font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:center}
 .thlvl{display:inline-flex;align-items:center;justify-content:center;height:32px;border-radius:8px;font-size:.72rem;font-weight:800;letter-spacing:.02em}
 .thlvl.th-info{background:rgba(251,191,36,.16);color:#fbbf24;border:1px solid rgba(251,191,36,.38)}
 .thlvl.th-warn{background:rgba(248,113,113,.16);color:#f87171;border:1px solid rgba(248,113,113,.38)}
-.thmx input{width:100%;min-width:0;padding:8px 6px;text-align:center;font-size:16px}
-.mhead{display:flex;align-items:center;gap:8px;position:relative}
-.infobtn{width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:#1d2b44;color:#93c5fd;font-size:16px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+.thval{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.thunit{color:var(--mut);font-size:.78rem;font-weight:700;white-space:nowrap}
+.thmx input,.thval input,.thcard input[type=number]{width:90px;max-width:100px;min-width:0;padding:8px 6px;text-align:center;font-size:16px}
+.mhead{display:flex;align-items:center;gap:8px;position:relative;min-width:0}
+.infobtn{width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--line);background:#1d2b44;color:#93c5fd;font-size:11px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
 .infobtn[aria-expanded="true"]{background:#1e3a5f;border-color:#3b82f6;color:#dbeafe}
-.mpop,.hystinfo{display:none;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
-.mpop{position:absolute;left:0;top:32px;z-index:9;width:min(300px,calc(100% - 4px))}
-.mpop.show,.hystinfo.show{display:block}
-.hystinfo{margin:0 0 10px}
+.mpop{display:none;position:absolute;left:0;top:24px;z-index:9;width:min(300px,calc(100vw - 48px));padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.mpop.show{display:block}
 .chartwrap{position:relative}
 .charttip{display:none;position:absolute;z-index:6;min-width:148px;max-width:220px;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #334155;color:#e8eef8;font-size:.75rem;line-height:1.4;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
 .charttip.show{display:block}
@@ -77,12 +84,13 @@ small{color:var(--mut)}
 .thactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
 .thactions button.btn{width:100%;max-width:calc((100% - 18px)/2);margin-top:0}
 .thactions #thMsg{flex:1 1 100%;display:block;min-height:1.2em}
-.aqtop{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin:0 0 12px}
-.aqstatus{flex:1 1 280px;padding:12px 14px;border-radius:14px;font-weight:700;line-height:1.35;border:1px solid var(--line);background:#1d2b44;color:var(--txt)}
+.aqtop{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 22px}
+.aqstatus{flex:1 1 280px;padding:12px 14px;border-radius:14px;line-height:1.35;border:1px solid var(--line);background:#1d2b44;color:var(--txt)}
+.aqstatustxt{font-weight:700}
 .aqstatus.ok{background:#14532d;color:#dcfce7;border-color:#166534}
 .aqstatus.info{background:#78350f;color:#fde68a;border-color:#92400e}
 .aqstatus.warn{background:#7f1d1d;color:#fee2e2;border-color:#991b1b}
-.zoomseg{display:flex;background:#152033;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:0 0 auto}
+.zoomseg{display:flex;background:#152033;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:0 0 auto;align-self:flex-start;height:auto}
 .zoomseg button{width:auto;margin:0;border:0;border-radius:0;background:transparent;color:var(--txt);padding:10px 14px;font-weight:700;cursor:pointer}
 .zoomseg button.act{background:var(--acc)}
 .derived{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
@@ -122,7 +130,10 @@ small{color:var(--mut)}
 <main>
   <section id="aq" class="tab act">
     <div class="aqtop">
-      <div class="aqstatus ok" id="aqStatus">Air Quality: Good — All metrics optimal</div>
+      <div class="aqstatus ok" id="aqStatus">
+        <div class="aqstatustxt" id="aqStatusText">Air Quality: Good — All metrics optimal</div>
+        <div class="chartwrap" id="aqOverallWrap"><svg class="chart aqoverall" id="aqOverallChart" data-key="overall" viewBox="0 0 640 148" preserveAspectRatio="none"></svg><div class="charttip"></div></div>
+      </div>
       <div class="zoomseg" id="zoomSeg" role="group" aria-label="Chart zoom">
         <button type="button" data-h="1">1 h</button>
         <button type="button" data-h="6">6 h</button>
@@ -132,7 +143,6 @@ small{color:var(--mut)}
     <p class="lbl" id="derivedTitle" data-i18n="derived">Derived Climate</p>
     <div class="derived" id="derived"></div>
     <div class="grid" id="cards"></div>
-    <p style="margin-top:12px"><button class="btn" style="width:auto" type="button" onclick="exportCsv()" data-i18n="exportCsv">Export 24h CSV</button></p>
   </section>
   <section id="th" class="tab">
     <p class="legend"><span><i class="info-line"></i><span data-i18n="info">Info</span></span><span><i class="warn-line"></i><span data-i18n="warnEpd">Warn (e-paper alerts)</span></span></p>
@@ -248,6 +258,12 @@ small{color:var(--mut)}
       </form>
 
       <div class="card">
+        <h2 data-i18n="histCard">History Export</h2>
+        <p class="lbl" data-i18n="histDesc">Download the last 24 hours of sensor history as a CSV file.</p>
+        <button class="btn" type="button" onclick="exportCsv()" data-i18n="exportCsv">CSV 24h</button>
+      </div>
+
+      <div class="card">
         <h2 data-i18n="cfgCard">Configuration Backup</h2>
         <button class="btn" type="button" onclick="exportConfig()" data-i18n="exportCfg">Export Config (JSON)</button>
         <label data-i18n="importCfg">Import Config (JSON)</label>
@@ -278,10 +294,10 @@ small{color:var(--mut)}
 </main>
 <script>
 const METRICS=[
-  {k:"temperature",l:"Temp",t:"Temp",u:"°C",d:1,scale:"",optC:[19,23],lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
+  {k:"temperature",l:"Temperature",t:"Temperature",u:"°C",d:1,scale:"",optC:[19,23],lo:"temp_min",hi:"temp_max",ilo:"temp_info_min",ihi:"temp_info_max"},
   {k:"humidity",l:"Humidity",t:"Humidity",u:"%",d:0,scale:"",opt:"40 – 60 %",lo:"humidity_min",hi:"humidity_max",ilo:"humidity_info_min",ihi:"humidity_info_max"},
-  {k:"voc",l:"VOC Index",t:"VOC Index",u:"Index",d:0,scale:"1–500",opt:"1 – 150",hi:"voc_max",ihi:"voc_info_max"},
-  {k:"nox",l:"NOx Index",t:"NOx Index",u:"Index",d:0,scale:"1–500",opt:"1 – 20",hi:"nox_max",ihi:"nox_info_max"},
+  {k:"voc",l:"VOC",t:"VOC",u:"Idx",d:0,scale:"1–500",opt:"1 – 150",hi:"voc_max",ihi:"voc_info_max"},
+  {k:"nox",l:"NOx",t:"NOx",u:"Idx",d:0,scale:"1–500",opt:"1 – 20",hi:"nox_max",ihi:"nox_info_max"},
   {k:"pm1",l:"PM1.0",t:"PM1.0",u:"µg/m³",d:1,scale:"",opt:"< 10 µg/m³",hi:"pm1_max",ihi:"pm1_info_max"},
   {k:"pm25",l:"PM2.5",t:"PM2.5",u:"µg/m³",d:1,scale:"",opt:"< 15 µg/m³",hi:"pm25_max",ihi:"pm25_info_max"},
   {k:"pm4",l:"PM4.0",t:"PM4.0",u:"µg/m³",d:1,scale:"",opt:"< 25 µg/m³",hi:"pm4_max",ihi:"pm4_info_max"},
@@ -298,7 +314,9 @@ const TH_IDS=["temp_info_min","temp_info_max","humidity_info_min","humidity_info
 const TEMP_TH=["temp_info_min","temp_info_max","temp_min","temp_max"];
 const I18N={
 en:{
-  tabAq:"AirQuality",tabTh:"Thresholds",tabSet:"Settings",refreshEpd:"Refresh E-Paper",exportCsv:"Export 24h CSV",
+  tabAq:"AirQuality",tabTh:"Thresholds",tabSet:"Settings",refreshEpd:"Refresh E-Paper",exportCsv:"CSV 24h",
+  histCard:"History Export",histDesc:"Download the last 24 hours of sensor history as a CSV file.",
+  temperature:"Temperature",humidity:"Humidity",
   info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (e-paper alerts)",saveTh:"Save Thresholds",resetTh:"Reset to Recommended Defaults",
   langCard:"Language & Units",language:"Language",tempUnit:"Temperature Unit",saveLang:"Save language & units",
   wifiCard:"Wi-Fi Settings",network:"Network",rescan:"Rescan",manualSsid:"Manual SSID",ssidUser:"SSID / Username",
@@ -321,7 +339,7 @@ en:{
   defaultsLoaded:"Recommended defaults loaded. Click Save Thresholds to apply.",
   wifiOff:"Wi-Fi: Offline",wifiOn:"Wi-Fi connected",apMode:"AP: AirQuality-Station",mqttOn:"MQTT on",mqttOff:"MQTT off",
   currentVer:"Current Version",checking:"Checking...",checkFailed:"Check failed",updateAvail:"Update available",
-  upToDate:"Up to date",otaStart:"Starting GitHub update…",otaFail:"Update could not start",
+  upToDate:"Up to date",otaStart:"Starting GitHub update…",otaFail:"GitHub update failed",
   otaRun:"Downloading and flashing — device will reboot when finished.",
   otaProg:"Downloading and flashing ",otaProg2:"% — device will reboot when finished.",
   fanOk:"SEN55 fan cleaning started",fanFail:"Fan clean failed",needJson:"Choose a JSON backup first.",
@@ -348,7 +366,9 @@ en:{
   aqWait:"Air Quality: Waiting for sensor readings"
 },
 de:{
-  tabAq:"AirQuality",tabTh:"Schwellenwerte",tabSet:"Einstellungen",refreshEpd:"E-Paper aktualisieren",exportCsv:"24h CSV exportieren",
+  tabAq:"AirQuality",tabTh:"Schwellenwerte",tabSet:"Einstellungen",refreshEpd:"E-Paper aktualisieren",exportCsv:"CSV 24h",
+  histCard:"Verlaufsdaten-Export",histDesc:"Laden Sie die Sensordaten der letzten 24 Stunden als CSV-Datei herunter.",
+  temperature:"Temperatur",humidity:"Humidity",
   info:"Info",warn:"Warn",ok:"OK",warnEpd:"Warn (E-Paper-Alarme)",saveTh:"Schwellenwerte speichern",resetTh:"Empfohlene Standardwerte",
   langCard:"Sprache & Einheiten",language:"Sprache",tempUnit:"Temperatureinheit",saveLang:"Sprache & Einheiten speichern",
   wifiCard:"WLAN-Einstellungen",network:"Netzwerk",rescan:"Neu suchen",manualSsid:"SSID manuell",ssidUser:"SSID / Benutzername",
@@ -371,7 +391,7 @@ de:{
   defaultsLoaded:"Empfohlene Standardwerte geladen. Zum Übernehmen Schwellenwerte speichern.",
   wifiOff:"WLAN: Offline",wifiOn:"WLAN verbunden",apMode:"AP: AirQuality-Station",mqttOn:"MQTT ein",mqttOff:"MQTT aus",
   currentVer:"Aktuelle Version",checking:"Prüfe...",checkFailed:"Prüfung fehlgeschlagen",updateAvail:"Update verfügbar",
-  upToDate:"Aktuell",otaStart:"GitHub-Update wird gestartet…",otaFail:"Update konnte nicht starten",
+  upToDate:"Aktuell",otaStart:"GitHub-Update wird gestartet…",otaFail:"GitHub-Update fehlgeschlagen",
   otaRun:"Download und Flash — das Gerät startet danach neu.",
   otaProg:"Download und Flash ",otaProg2:"% — das Gerät startet danach neu.",
   fanOk:"SEN55-Lüfterreinigung gestartet",fanFail:"Lüfterreinigung fehlgeschlagen",needJson:"Bitte zuerst eine JSON-Sicherung wählen.",
@@ -398,7 +418,7 @@ de:{
   aqWarn:"Raumluft: Warnung — {m} über Warnschwelle",
   aqWait:"Raumluft: Warte auf Sensormesswerte"
 }};
-let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false, charts={};
+let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false, charts={}, otaCheckBusy=false;
 const ZOOM_KEY="aqs_chart_zoom";
 let chartZoomH=24;
 try{const z=Number(localStorage.getItem(ZOOM_KEY)); if(z===1||z===6||z===24) chartZoomH=z;}catch(e){}
@@ -410,6 +430,11 @@ function cToF(c){return Math.round((Number(c)*9/5+32)*10)/10}
 function fToC(f){return Math.round(((Number(f)-32)*5/9)*10)/10}
 function dispVal(m,v){if(v===null||v===undefined||Number.isNaN(Number(v))) return v; return (m.k==="temperature"&&isF())?cToF(v):Number(v)}
 function unitOf(m){return m.k==="temperature"?(isF()?"°F":"°C"):m.u}
+function metricLabel(m){
+  if(m.k==="temperature") return t("temperature");
+  if(m.k==="humidity") return t("humidity");
+  return m.l;
+}
 function optOf(m){
   if(m.k==="temperature"){
     const a=isF()?cToF(m.optC[0]):m.optC[0], b=isF()?cToF(m.optC[1]):m.optC[1];
@@ -438,7 +463,10 @@ function showTab(id){
   if(id==="set") startTouchPoll(); else stopTouchPoll();
   if(id==="aq"){ loadStatus(); renderCards(); }
   if(id==="th"){ renderThresholdCards(); fillThresholds(); }
-  if(id==="set" && !wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
+  if(id==="set"){
+    if(!wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
+    checkGithubOta();
+  }
 }
 let touchTimer=null;
 function stopTouchPoll(){
@@ -559,12 +587,76 @@ function tooltipTime(sample, idx, meta){
 }
 function thSummary(m){
   const th=thSrc();
+  const u=unitOf(m);
   const fv=v=>fmt(dispVal(m,v), m.k==="temperature"?1:m.d);
-  if(m.ilo) return t("info")+" "+fv(th[m.ilo])+"–"+fv(th[m.ihi])+" · "+t("warn")+" "+fv(th[m.lo])+"–"+fv(th[m.hi]);
-  return t("info")+" "+fv(th[m.ihi])+" · "+t("warn")+" "+fv(th[m.hi]);
+  if(m.ilo) return t("info")+" "+fv(th[m.ilo])+"–"+fv(th[m.ihi])+" "+u+" · "+t("warn")+" "+fv(th[m.lo])+"–"+fv(th[m.hi])+" "+u;
+  return t("info")+" "+fv(th[m.ihi])+" "+u+" · "+t("warn")+" "+fv(th[m.hi])+" "+u;
 }
 function metricInfo(m){
-  return t({temperature:"infoTemp",humidity:"infoHum",voc:"infoVoc",nox:"infoNox",pm1:"infoPm1",pm25:"infoPm25",pm4:"infoPm4",pm10:"infoPm10"}[m.k]);
+  return t({temperature:"infoTemp",humidity:"infoHum",voc:"infoVoc",nox:"infoNox",pm1:"infoPm1",pm25:"infoPm25",pm4:"infoPm4",pm10:"infoPm10"}[m.k])+"<br><br>"+thSummary(m);
+}
+function sampleOverall(sample){
+  const warn=[], info=[];
+  METRICS.forEach(m=>{
+    const raw=sample[m.k];
+    if(raw===null||raw===undefined||Number.isNaN(Number(raw))) return;
+    const lv=levelForValue(m, Number(raw));
+    if(lv==="warn") warn.push(metricLabel(m));
+    else if(lv==="info") info.push(metricLabel(m));
+  });
+  if(warn.length) return {level:"warn", n:2, causes:warn};
+  if(info.length) return {level:"info", n:1, causes:info};
+  return {level:"ok", n:0, causes:[]};
+}
+function overallColor(level){
+  return level==="warn"?"#ef4444":(level==="info"?"#f59e0b":"#22c55e");
+}
+function overallChart(){
+  const w=640,h=148,pl=46,pr=10,pt=12,pb=24;
+  const meta=histMeta();
+  const vis=visibleHistory();
+  const pts=[];
+  vis.forEach((s,i)=>{
+    const ov=sampleOverall(s);
+    let frac=vis.length<2?0:i/(vis.length-1);
+    if(meta.ntp && ntpTs(s.ts) && meta.t1>meta.t0) frac=(Number(s.ts)-meta.t0)/(meta.t1-meta.t0);
+    pts.push({i,s,frac,level:ov.level,n:ov.n,causes:ov.causes});
+  });
+  const svg=$("aqOverallChart");
+  if(!svg) return;
+  if(pts.length<2){
+    charts.overall=null;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.innerHTML="";
+    return;
+  }
+  const xOf=frac=>pl+frac*(w-pl-pr);
+  const yOf=n=>pt+(1-(n/2))*(h-pt-pb);
+  pts.forEach(p=>{p.x=xOf(p.frac); p.y=yOf(p.n);});
+  const levels=[{n:2,label:t("warn"),color:"#ef4444"},{n:1,label:t("info"),color:"#f59e0b"},{n:0,label:t("ok"),color:"#22c55e"}];
+  const grid=levels.map(lv=>{
+    const y=yOf(lv.n);
+    return `<line x1="${pl}" y1="${y.toFixed(1)}" x2="${w-pr}" y2="${y.toFixed(1)}" stroke="#24344d" stroke-width="1"/>
+      <text x="${pl-6}" y="${(y+3).toFixed(1)}" text-anchor="end" fill="${lv.color}" font-size="11">${lv.label}</text>`;
+  }).join("");
+  let steps="", areas="";
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i];
+    const x1=(i<pts.length-1)?pts[i+1].x:p.x;
+    const col=overallColor(p.level);
+    areas+=`<rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${Math.max(0,x1-p.x).toFixed(1)}" height="${(h-pb-p.y).toFixed(1)}" fill="${col}" fill-opacity="0.22"/>`;
+    if(i>0){
+      steps+=`<line x1="${p.x.toFixed(1)}" y1="${pts[i-1].y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${col}" stroke-width="2"/>`;
+    }
+    steps+=`<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${col}" stroke-width="2.2"/>`;
+  }
+  const ticks=[0,1/3,2/3,1].map(frac=>{
+    const x=xOf(frac);
+    return `<text x="${x.toFixed(1)}" y="${h-6}" text-anchor="${frac===0?"start":(frac===1?"end":"middle")}" fill="#93a4bd" font-size="11">${formatTick(meta,frac)}</text>`;
+  }).join("");
+  charts.overall={w,h,pl,pr,pt,pb,pts,meta,overall:true};
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML=`${grid}${areas}${steps}<g class="cross"></g>${ticks}`;
 }
 function chart(key,m){
   const w=640,h=200,pl=42,pr=10,pt=10,pb=24;
@@ -675,13 +767,20 @@ function showTip(svg, ev){
   let best=st.pts[0], bd=1e9;
   st.pts.forEach(p=>{const d=Math.abs(p.x-x); if(d<bd){bd=d; best=p;}});
   const cross=svg.querySelector(".cross");
+  const col=st.overall?overallColor(best.level):"#60a5fa";
   cross.innerHTML=`<line x1="${best.x.toFixed(1)}" y1="${st.pt}" x2="${best.x.toFixed(1)}" y2="${st.h-st.pb}" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/>
-    <circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5" fill="#60a5fa" stroke="#dbeafe" stroke-width="2"/>`;
-  const level=levelForValue(st.m, best.raw);
-  const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
+    <circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5" fill="${col}" stroke="#dbeafe" stroke-width="2"/>`;
   const tip=wrap.querySelector(".charttip");
   const when=tooltipTime(best.s, best.i, st.meta);
-  tip.innerHTML=`<b>${when}</b>${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
+  if(st.overall){
+    const label=best.level==="warn"?t("warn"):(best.level==="info"?t("info"):t("ok"));
+    const cause=best.causes&&best.causes.length?(" · "+best.causes.join(", ")):"";
+    tip.innerHTML=`<b>${when}</b>${label}${cause}`;
+  }else{
+    const level=levelForValue(st.m, best.raw);
+    const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
+    tip.innerHTML=`<b>${when}</b>${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
+  }
   tip.classList.add("show");
   const px=(best.x/st.w)*rect.width, py=(best.y/st.h)*rect.height;
   let left=px+12, top=Math.max(8, py-18);
@@ -701,7 +800,7 @@ function bindCharts(){
   });
 }
 function metricFlagNames(flags){
-  const keys=[["temp","Temp"],["humidity","Humidity"],["voc","VOC Index"],["nox","NOx Index"],["pm1","PM1.0"],["pm25","PM2.5"],["pm4","PM4.0"],["pm10","PM10"]];
+  const keys=[["temp",t("temperature")],["humidity","Humidity"],["voc","VOC"],["nox","NOx"],["pm1","PM1.0"],["pm25","PM2.5"],["pm4","PM4.0"],["pm10","PM10"]];
   if(!flags) return "";
   return keys.filter(k=>flags[k[0]]).map(k=>k[1]).join(", ");
 }
@@ -718,7 +817,8 @@ function renderAqChrome(){
       text=t("aqInfo").replace("{m}", metricFlagNames(status.info_alerts)||"—");
     }
     if(box.className!==cls) box.className=cls;
-    if(box.textContent!==text) box.textContent=text;
+    setTxt("aqStatusText", text);
+    overallChart();
   }
   document.querySelectorAll("#zoomSeg button").forEach(btn=>{
     btn.classList.toggle("act", Number(btn.dataset.h)===chartZoomH);
@@ -758,13 +858,12 @@ function renderCards(){
     const badge=level==="warn"?"alert":(level==="info"?"info":"ok");
     const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
     const d=m.k==="temperature"?1:m.d;
-    return `<div class="card"><div class="mhead"><div class="lbl">${m.l}</div>
+    return `<div class="card"><div class="aqhead"><div class="mhead"><h2 class="aqtitle">${metricLabel(m)}</h2>
       <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
       <div class="mpop" role="note">${metricInfo(m)}</div></div>
+      <span class="badge ${badge}">${label}</span></div>
       <div class="val">${fmt(shown,m.d)} <small>${unitOf(m)}</small></div>
       <div class="scale">${m.scale?`${t("scale")} ${m.scale}`:"&nbsp;"}</div>
-      <span class="badge ${badge}">${label}</span>
-      <div class="scale">${zoomSpanLabel()} · ${thSummary(m)}</div>
       <div class="chartwrap">${chart(m.k,m)}<div class="charttip"></div></div>
       <div class="statline">${t("min")} ${fmt(stt.min,d)} · ${t("max")} ${fmt(stt.max,d)} · ${t("avg")} ${fmt(stt.avg,d)} ${unitOf(m)}</div></div>`;
   }).join("");
@@ -776,32 +875,38 @@ function thDisplay(k,v){
   if(isF() && TEMP_TH.includes(k)) return cToF(v).toFixed(1);
   return String(v);
 }
+function thInput(id, step, aria, unit){
+  return `<span class="thval"><input id="${id}" type="number" step="${step}" aria-label="${aria}"><span class="thunit">${unit}</span></span>`;
+}
 function renderThresholdCards(){
   const hyst=`<div class="card thcard">
-    <div class="thhead"><h2>${t("hysteresis")}</h2>
-      <button type="button" class="infobtn" id="hystInfoBtn" aria-label="${t("hystAria")}" aria-expanded="false" aria-controls="hystInfo" onclick="toggleHystInfo()">i</button></div>
-    <div class="hystinfo" id="hystInfo" role="note">${t("hystInfo")}</div>
-    <input id="hysteresis_pct" type="number" step="0.1" min="0" max="20">
+    <div class="thhead"><div class="mhead"><h2>${t("hysteresis")}</h2>
+      <button type="button" class="infobtn" id="hystInfoBtn" aria-label="${t("hystAria")}" aria-expanded="false">i</button>
+      <div class="mpop" id="hystInfo" role="note">${t("hystInfo")}</div></div></div>
+    <span class="thval"><input id="hysteresis_pct" type="number" step="0.1" min="0" max="20"><span class="thunit">%</span></span>
   </div>`;
   $("thCards").innerHTML=METRICS.map(m=>{
     const step=(m.k==="temperature"||m.d)? "0.1":"1";
     const dual=!!m.ilo;
+    const unit=unitOf(m);
+    const name=metricLabel(m);
     const head=dual
       ? `<span></span><span class="thcol">${t("min")}</span><span class="thcol">${t("max")}</span>`
-      : `<span></span><span class="thcol">${t("max")}</span>`;
+      : "";
     const info=dual
-      ? `<span class="thlvl th-info">${t("info")}</span><input id="${m.ilo}" type="number" step="${step}" aria-label="${m.t} Info min"><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`
-      : `<span class="thlvl th-info">${t("info")}</span><input id="${m.ihi}" type="number" step="${step}" aria-label="${m.t} Info max">`;
+      ? `<span class="thlvl th-info">${t("info")}</span>${thInput(m.ilo, step, name+" Info min", unit)}${thInput(m.ihi, step, name+" Info max", unit)}`
+      : `<span class="thlvl th-info">${t("info")}</span>${thInput(m.ihi, step, name+" Info max", unit)}`;
     const warn=dual
-      ? `<span class="thlvl th-warn">${t("warn")}</span><input id="${m.lo}" type="number" step="${step}" aria-label="${m.t} Warn min"><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`
-      : `<span class="thlvl th-warn">${t("warn")}</span><input id="${m.hi}" type="number" step="${step}" aria-label="${m.t} Warn max">`;
-    const badge=m.scale||unitOf(m);
+      ? `<span class="thlvl th-warn">${t("warn")}</span>${thInput(m.lo, step, name+" Warn min", unit)}${thInput(m.hi, step, name+" Warn max", unit)}`
+      : `<span class="thlvl th-warn">${t("warn")}</span>${thInput(m.hi, step, name+" Warn max", unit)}`;
+    const badge=m.scale||unit;
     return `<div class="card thcard">
-      <div class="thhead"><h2>${m.l}</h2><span class="unitbadge">${badge}</span></div>
+      <div class="thhead"><h2>${name}</h2><span class="unitbadge">${badge}</span></div>
       <p class="optpill">${t("optimal")}: ${optOf(m)}</p>
       <div class="thmx ${dual?"mm":"mx"}">${head}${info}${warn}</div>
     </div>`;
   }).join("")+hyst;
+  bindMetricInfo();
 }
 function setVal(id,val){const el=$(id); if(!el||document.activeElement===el) return; val=val==null?"":String(val); if(el.value!==val) el.value=val;}
 function fillThresholds(){
@@ -854,21 +959,34 @@ async function loadStatus(){
   if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
   if($("aq").classList.contains("act")) renderCards();
 }
+function setOtaMsg(text, isErr){
+  const el=$("ghOtaMsg");
+  if(!el) return;
+  el.textContent=text||"";
+  el.classList.toggle("otaerr", !!isErr);
+}
+async function readJsonSafe(r){
+  try{ return await r.json(); }catch(e){ return {}; }
+}
+function otaErrorText(data){
+  if(!data) return "";
+  return data.error || data.message || "";
+}
 function renderGithubOta(ota){
   const latest=String(ota.latest_version||"").replace(/^v/,"");
   const box=$("ghUpdateBox");
   if(ota.updating){
-    setTxt("ghOtaMsg", t("otaProg")+(ota.progress||0)+t("otaProg2"));
+    setOtaMsg(t("otaProg")+(ota.progress||0)+t("otaProg2"), false);
     const w=(ota.progress||0)+"%";
     if($("ghOtaBar").style.width!==w) $("ghOtaBar").style.width=w;
     setDisp(box,"block");
     if(latest) setTxt("otaLatest", t("updateAvail")+": v"+latest);
     return;
   }
-  if(ota.checking){setTxt("ghOtaMsg", t("checking")); return;}
-  if(ota.error){setTxt("ghOtaMsg",ota.error); setDisp(box,"none"); return;}
+  if(ota.checking){setOtaMsg(t("checking"), false); return;}
+  if(ota.error){setOtaMsg(ota.error, true); setDisp(box,"none"); return;}
   if(ota.update_available){
-    setTxt("ghOtaMsg", t("updateAvail"));
+    setOtaMsg(t("updateAvail"), false);
     setTxt("otaLatest", t("updateAvail")+": v"+(latest||"--"));
     setDisp(box,"block");
     if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
@@ -876,23 +994,57 @@ function renderGithubOta(ota){
   }
   setDisp(box,"none");
   if($("ghOtaBar").style.width!=="0px" && $("ghOtaBar").style.width!=="0") $("ghOtaBar").style.width="0";
-  if(ota.latest_version) setTxt("ghOtaMsg", t("upToDate"));
+  if(ota.latest_version) setOtaMsg(t("upToDate"), false);
 }
-async function checkGithubOta(){
-  $("ghOtaMsg").textContent=t("checking");
-  const r=await fetch("/api/ota/check",{method:"POST"});
-  if(!r.ok){$("ghOtaMsg").textContent=t("checkFailed"); return;}
-  for(let i=0;i<20;i++){
+async function pollOtaUntilIdle(){
+  for(let i=0;i<40;i++){
     await new Promise(res=>setTimeout(res,500));
     await loadStatus();
     if(!(status.ota&&status.ota.checking)) break;
   }
 }
+async function checkGithubOta(){
+  if(otaCheckBusy) return;
+  if(status.ota && status.ota.updating) return;
+  otaCheckBusy=true;
+  try{
+    if(status.ota && status.ota.checking){
+      setOtaMsg(t("checking"), false);
+      await pollOtaUntilIdle();
+      if(status.ota && status.ota.error) setOtaMsg(status.ota.error, true);
+      return;
+    }
+    setOtaMsg(t("checking"), false);
+    const r=await fetch("/api/ota/check",{method:"POST"});
+    const data=await readJsonSafe(r);
+    if(!r.ok){ setOtaMsg(otaErrorText(data)||t("checkFailed"), true); return; }
+    await pollOtaUntilIdle();
+    if(status.ota && status.ota.error) setOtaMsg(status.ota.error, true);
+  }catch(e){
+    setOtaMsg(t("checkFailed"), true);
+  }finally{
+    otaCheckBusy=false;
+  }
+}
 async function installGithubOta(){
-  $("ghOtaMsg").textContent=t("otaStart");
+  setOtaMsg(t("otaStart"), false);
   const r=await fetch("/api/ota/install",{method:"POST"});
-  if(!r.ok){$("ghOtaMsg").textContent=t("otaFail"); return;}
-  $("ghOtaMsg").textContent=t("otaRun");
+  const data=await readJsonSafe(r);
+  if(!r.ok){
+    setOtaMsg(otaErrorText(data)||(status.ota&&status.ota.error)||t("otaFail"), true);
+    return;
+  }
+  setOtaMsg(t("otaRun"), false);
+  for(let i=0;i<240;i++){
+    await new Promise(res=>setTimeout(res,500));
+    await loadStatus();
+    if(status.ota && status.ota.error){ setOtaMsg(status.ota.error, true); return; }
+    if(status.ota && status.ota.updating){
+      setOtaMsg(t("otaProg")+(status.ota.progress||0)+t("otaProg2"), false);
+      continue;
+    }
+    break;
+  }
 }
 async function loadSettings(){
   settings=await fetch("/api/settings").then(r=>r.json());
@@ -926,13 +1078,6 @@ function saveThresholds(ev){
 function resetThresholdDefaults(){
   TH_IDS.forEach(k=>{ if($(k)) $(k).value=thDisplay(k, TH_DEFAULTS[k]); });
   $("thMsg").textContent=t("defaultsLoaded");
-}
-function toggleHystInfo(){
-  const box=$("hystInfo"), btn=$("hystInfoBtn");
-  if(!box||!btn) return;
-  const open=!box.classList.contains("show");
-  box.classList.toggle("show", open);
-  btn.setAttribute("aria-expanded", open?"true":"false");
 }
 async function saveLangUnits(ev){
   ev.preventDefault();
@@ -1063,7 +1208,7 @@ function uploadFw(){
   xhr.onerror=()=>{$("otaMsg").textContent=t("uploadFail")};
   const fd=new FormData(); fd.append("firmware", f); xhr.send(fd);
 }
-document.addEventListener("click", e=>{ if(!e.target.closest(".mhead") && !e.target.closest("#hystInfoBtn") && !e.target.closest("#hystInfo")) closePops(); });
+document.addEventListener("click", e=>{ if(!e.target.closest(".mhead")) closePops(); });
 document.querySelectorAll("#zoomSeg button").forEach(btn=>{ btn.onclick=()=>setChartZoom(btn.dataset.h); });
 renderThresholdCards();
 applyI18n();
@@ -1095,7 +1240,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.3.0</p>
+<p>Firmware v2.3.1</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
