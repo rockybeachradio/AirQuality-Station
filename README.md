@@ -43,6 +43,65 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 
 ---
 
+## E-Paper Display
+
+![Waveshare 4.2 inch V2 E-Paper dashboard showing live SEN55 readings and 24-hour sparklines](docs/images/epaper-dashboard.png)
+
+The station drives a **Waveshare 4.2" V2** black-and-white panel at **400×300** pixels. The dashboard header shows the weekday and date on the top-left (`Tue  22 Dec 2026`), a bold `HH:MM` clock aligned with the graphs, and a Wi-Fi signal icon on the top-right. When any reading is outside its configured Warn threshold, a warning triangle appears beside the Wi-Fi icon.
+
+All eight SEN55 channels are listed as live rows:
+
+| Row | Unit |
+|---|---|
+| `Temp` | `°C` |
+| `RH` | `%` |
+| `VOC`, `NOx` | `Idx` |
+| `PM1.0`, `PM2.5`, `PM4.0`, `PM10` | `µg/m³` |
+
+Each row ends with a framed 24-hour sparkline. An out-of-range value is drawn as an inverted black alert pill, matching the warning triangle in the header.
+
+The display partial-refreshes every **60 seconds** and performs a full refresh on a configurable interval (default: every 30 updates). A **short press** of the GPIO3 touch button opens a 15-second Device Info page with a WebUI QR code. A **10-second long press** clears Wi-Fi credentials and starts the `AirQuality-Station` captive portal.
+
+---
+
+## Web Interface (WebUI)
+
+After the station joins the LAN, open **`http://airquality-station.local/`** (or the IP shown on the Device Info page). The WebUI has three tabs: **AirQuality**, **Thresholds**, and **Settings**. The header Wi-Fi pill reports the connected SSID and RSSI, captive-portal AP mode, or an offline state.
+
+### AirQuality
+
+![WebUI AirQuality tab with live sensor cards, OK/Info/Warn badges, and 24-hour trend charts](docs/images/webui-airquality.png)
+
+The AirQuality tab shows one live card per SEN55 channel, with the current value, unit, and a status badge: **OK** (green), **Info** (amber), or **Warn** (red). Each card includes a 24-hour trend chart. Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale. **Export 24h CSV** downloads the history ring buffer.
+
+### Thresholds
+
+![WebUI Thresholds tab with Optimal pills, Info and Warn limits, and the hysteresis explanation panel](docs/images/webui-thresholds.png)
+
+The Thresholds tab presents each metric as a card with an **Optimal** recommendation pill and aligned **Info** / **Warn** rows. Temperature and humidity use editable `Min`/`Max` limits. VOC, NOx, and PM1.0–PM10 use a `Max` limit; VOC and NOx cards show a `1–500` scale badge. Warn limits drive the e-paper alerts, MQTT, and Homey `alerts` flags. Info limits are WebUI guidance.
+
+Hysteresis is configurable in the action bar at the bottom of the tab. The circular **`(i)`** button opens an inline explanation of how hysteresis keeps alerts from flickering when a reading sits on a threshold. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
+
+### Settings
+
+![WebUI Settings tab with Wi-Fi, network, authentication, MQTT, webhook, display, SEN55 cleaning, backup, and OTA cards](docs/images/webui-settings.png)
+
+The Settings tab groups the station configuration into cards:
+
+- **Wi-Fi:** nearby-network scanner, manual SSID entry, and captive-portal setup
+- **Network:** DHCP or static IP, plus the current address, MAC, RSSI, and mDNS name
+- **Authentication:** optional HTTP Basic Auth for the WebUI and protected APIs
+- **MQTT:** Home Assistant MQTT auto-discovery broker settings
+- **Webhook:** optional HTTP JSON push, including Homey Pro flows
+- **Display:** temperature software offset and full-refresh interval
+- **SEN55 Auto-Clean:** automatic fan cleaning every 7 days, plus **Clean SEN55 Fan Now**
+- **Configuration Backup:** JSON export/import of NVS settings (secrets omitted)
+- **Firmware Update:** one-click GitHub Release OTA (`firmware.ota.bin`) with live progress, or a manual upload
+
+CSV history export is available from the AirQuality tab.
+
+---
+
 ## Flashing
 
 ### Option 1: Browser WebFlasher (Recommended)
