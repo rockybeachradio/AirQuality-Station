@@ -19,7 +19,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | Touch button | Active HIGH; short press opens the info/QR page, hold 10 s to reset Wi-Fi | GPIO3 |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.2.2`):** RAM **32.0%** (104,776 / 327,680 B), Flash **47.7%** (1,501,759 / 3,145,728 B)
+- **Resource usage (`v2.3.0`):** RAM **32.2%** (105,440 / 327,680 B), Flash **48.1%** (1,512,327 / 3,145,728 B)
 
 ---
 
@@ -36,7 +36,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
 - **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full three-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
-- **Graphical WebUI (`v2.2.2`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with English/German language, °C/°F display conversion, larger 2-column 24 h charts, hover tooltips, metric info popovers, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
+- **Graphical WebUI (`v2.3.0`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with English/German language, °C/°F display conversion, overall air-quality status, dew point and absolute humidity, `1 h` / `6 h` / `24 h` chart zoom, Min/Max/Avg legends, larger 2-column charts, hover tooltips, metric info popovers, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, and OTA upload with the installed firmware version shown above the file picker. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
 - **Two-level thresholds:** Info and Warn limits are stored in NVS. The Thresholds tab shows each metric as a card with an Optimal pill and an aligned Info/Warn Min/Max matrix. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
 - **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI, or check/install the latest GitHub Release (`firmware.ota.bin`) with live progress
@@ -72,7 +72,7 @@ After the station joins the LAN, open **`http://airquality-station.local/`** (or
 
 ![WebUI AirQuality tab with live sensor cards, OK/Info/Warn badges, and 24-hour trend charts](docs/images/webui-airquality.png)
 
-The AirQuality tab shows one live card per SEN55 channel, with the current value, unit, and a status badge: **OK** (green), **Info** (amber), or **Warn** (red). Each card includes a 24-hour trend chart. Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale. **Export 24h CSV** downloads the history ring buffer.
+The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** / **Warn**) and a `1 h` | `6 h` | `24 h` chart zoom selector. A **Derived Climate** strip shows dew point and absolute humidity calculated from temperature and relative humidity. Each SEN55 card then shows the current value, unit, a status badge (**OK** green, **Info** amber, **Warn** red), a trend chart for the selected window, and `Min · Max · Avg` (`Ø` in German). Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale. **Export 24h CSV** downloads the history ring buffer.
 
 ### Thresholds
 
@@ -149,7 +149,7 @@ Command topics:
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/status` | Live SEN55 readings, Wi-Fi/MQTT state, firmware version, thresholds (Homey-compatible) |
+| `GET` | `/api/status` | Live SEN55 readings, dew point, absolute humidity, Wi-Fi/MQTT state, firmware version, Warn `alerts`, Info `info_alerts`, `overall_status`, thresholds (Homey-compatible) |
 | `GET` | `/api/history` | 24 h ring buffer as JSON |
 | `POST` | `/api/refresh` | Trigger an immediate full E-Paper refresh |
 | `GET`/`POST` | `/api/settings` | Read or update Wi-Fi, MQTT, webhook, Warn and Info thresholds, network, WebUI auth, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
@@ -166,7 +166,7 @@ Command topics:
 | `POST` | `/api/config/import` | Apply a JSON config backup to NVS |
 | `POST` | `/update` | HTTP OTA firmware upload (`firmware.ota.bin` multipart) |
 
-When a WebUI password is set, `/`, `/api/settings`, `/api/touch`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, and `/api/config/import` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `alerts`, `thresholds` (including `hysteresis_pct`), and `ota` objects while keeping all v2.0.0 fields.
+When a WebUI password is set, `/`, `/api/settings`, `/api/touch`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, and `/api/config/import` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `alerts`, `info_alerts`, `overall_status`, `dew_point`, `abs_humidity`, `thresholds` (including `hysteresis_pct`), and `ota` objects while keeping all v2.0.0 fields.
 
 ---
 

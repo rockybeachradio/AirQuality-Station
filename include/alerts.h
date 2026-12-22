@@ -17,3 +17,5 @@ struct AlertFlags {
 
 void alertsUpdate(const SensorReadings &r, const Settings &cfg);
 AlertFlags alertsSnapshot();
+AlertFlags infoAlertsSnapshot();
+const char *alertsOverallStatus();

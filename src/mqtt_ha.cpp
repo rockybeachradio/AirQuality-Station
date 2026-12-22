@@ -2,10 +2,13 @@
 
 #include <PubSubClient.h>
 #include <WiFi.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "alerts.h"
 #include "app_state.h"
+#include "climate.h"
 #include "config.h"
 #include "epaper.h"
 #include "settings.h"
@@ -80,6 +83,11 @@ static void publishDiscovery() {
                          "measurement");
   publishDiscoverySensor("voc", "VOC Index", "", "", "voc", "measurement");
   publishDiscoverySensor("nox", "NOx Index", "", "", "nox", "measurement");
+  publishDiscoverySensor("dew_point", "Dew Point", "°C", "temperature", "dew_point", "measurement");
+  publishDiscoverySensor("abs_humidity", "Absolute Humidity", "g/m³", "", "abs_humidity",
+                         "measurement");
+  publishDiscoverySensor("air_quality_status", "Air Quality Status", "", "", "overall_status",
+                         "measurement");
   publishDiscoverySensor("rssi", "WiFi RSSI", "dBm", "signal_strength", "rssi", "measurement");
   publishDiscoverySensor("uptime", "Uptime", "s", "duration", "uptime", "total_increasing");
   publishDiscoveryNumber("temp_offset", "Temperature offset", "temp_offset", kMinTempOffsetC,
@@ -98,15 +106,30 @@ void mqttPublishState() {
   Settings cfg = settingsGet();
   char payload[kJsonStatusBytes];
   uint32_t uptime = (millis() - st.boot_ms) / 1000;
+  char dew_point[16];
+  char abs_humidity[16];
+  const float dew = climateDewPointC(st.readings.temperature, st.readings.humidity);
+  const float ah = climateAbsHumidity(st.readings.temperature, st.readings.humidity);
+  if (!st.readings.valid || isnan(dew)) {
+    snprintf(dew_point, sizeof(dew_point), "null");
+  } else {
+    snprintf(dew_point, sizeof(dew_point), "%.1f", dew);
+  }
+  if (!st.readings.valid || isnan(ah)) {
+    snprintf(abs_humidity, sizeof(abs_humidity), "null");
+  } else {
+    snprintf(abs_humidity, sizeof(abs_humidity), "%.1f", ah);
+  }
   snprintf(payload, sizeof(payload),
            "{\"pm1\":%.1f,\"pm25\":%.1f,\"pm4\":%.1f,\"pm10\":%.1f,"
            "\"humidity\":%.1f,\"temperature\":%.1f,\"voc\":%.0f,\"nox\":%.0f,"
+           "\"dew_point\":%s,\"abs_humidity\":%s,\"overall_status\":\"%s\","
            "\"rssi\":%d,\"uptime\":%lu,\"temp_offset\":%.1f,\"full_refresh\":%u,"
            "\"ip\":\"%s\",\"valid\":%s}",
            st.readings.pm1, st.readings.pm25, st.readings.pm4, st.readings.pm10, st.readings.humidity,
-           st.readings.temperature, st.readings.voc, st.readings.nox, (int)st.rssi,
-           (unsigned long)uptime, cfg.temp_offset_c, (unsigned)cfg.full_refresh_every, st.ip,
-           st.readings.valid ? "true" : "false");
+           st.readings.temperature, st.readings.voc, st.readings.nox, dew_point, abs_humidity,
+           alertsOverallStatus(), (int)st.rssi, (unsigned long)uptime, cfg.temp_offset_c,
+           (unsigned)cfg.full_refresh_every, st.ip, st.readings.valid ? "true" : "false");
   char topic[64];
   snprintf(topic, sizeof(topic), "%s/state", kMqttBaseTopic);
   g_mqtt.publish(topic, payload, true);

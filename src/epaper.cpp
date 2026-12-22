@@ -325,8 +325,43 @@ static void renderDashboard(const AppState &st) {
   drawMetricRow(row0 + 7 * row_h, "PM10", r.pm10, 1, "ugm3", 3, alerts.pm10);
 }
 
+static void truncateToWidth(char *dst, size_t dst_len, const char *src, int16_t max_w) {
+  if (!dst || dst_len == 0) {
+    return;
+  }
+  if (!src) {
+    src = "";
+  }
+  strncpy(dst, src, dst_len - 1);
+  dst[dst_len - 1] = '\0';
+  int16_t x1 = 0;
+  int16_t y1 = 0;
+  uint16_t tw = 0;
+  uint16_t th = 0;
+  g_display.getTextBounds(dst, 0, 0, &x1, &y1, &tw, &th);
+  if ((int16_t)tw <= max_w) {
+    return;
+  }
+  size_t n = strlen(dst);
+  while (n > 0) {
+    n--;
+    dst[n] = '\0';
+    char trial[kLineBufBytes];
+    snprintf(trial, sizeof(trial), "%s...", dst);
+    g_display.getTextBounds(trial, 0, 0, &x1, &y1, &tw, &th);
+    if ((int16_t)tw <= max_w) {
+      strncpy(dst, trial, dst_len - 1);
+      dst[dst_len - 1] = '\0';
+      return;
+    }
+  }
+  strncpy(dst, "...", dst_len - 1);
+  dst[dst_len - 1] = '\0';
+}
+
 static void renderInfo(const AppState &st) {
   char line[kLineBufBytes];
+  char shown[kLineBufBytes];
   char uptime[32];
   uint32_t sec = (millis() - st.boot_ms) / 1000;
   uint32_t days = sec / 86400;
@@ -344,32 +379,41 @@ static void renderInfo(const AppState &st) {
   g_display.setCursor(10, 24);
   g_display.print("Device info");
 
+  // QR version 3 is 29 modules. scale 3 => 87 px, plus the 2 px quiet border on
+  // each side drawn by drawQr(). Keep the left text column strictly left of x=282.
+  const int16_t qr_x = 294;
+  const int16_t qr_y = 34;
+  const int16_t qr_scale = 3;
+  const int16_t value_x = 102;
+  const int16_t short_right = 281;
+  const int16_t full_right = 390;
+
   g_display.setFont(&FreeSansBold9pt7b);
-  int16_t y = 50;
-  auto row = [&](const char *k, const char *v) {
+  auto drawRow = [&](int16_t y, const char *k, const char *v, int16_t right_edge) {
     g_display.setCursor(10, y);
     g_display.print(k);
-    g_display.setCursor(140, y);
-    g_display.print(v);
-    y += 22;
+    truncateToWidth(shown, sizeof(shown), v, (int16_t)(right_edge - value_x));
+    g_display.setCursor(value_x, y);
+    g_display.print(shown);
   };
 
-  row("Name", kHostname);
-  row("Uptime", uptime);
-  row("SSID", st.ssid[0] ? st.ssid : (wifiIsApMode() ? kApSsid : "-"));
-  snprintf(line, sizeof(line), "%d dBm", (int)st.rssi);
-  row("WiFi", st.wifi_connected ? line : "disconnected");
-  row("IP", st.ip);
-  row("MAC", st.mac);
-  row("MQTT", st.mqtt_connected ? "connected" : "off / disconnected");
-  snprintf(line, sizeof(line), "%.1f C", settingsTempOffset());
-  row("Temp offset", line);
-  snprintf(line, sizeof(line), "every %u updates", (unsigned)settingsFullRefreshEvery());
-  row("Full refresh", line);
   snprintf(line, sizeof(line), "%s", kFirmwareVersion);
-  row("Firmware", line);
+  drawRow(50, "Firmware", line, short_right);
+  drawRow(72, "Uptime", uptime, short_right);
+  snprintf(line, sizeof(line), "%d dBm", (int)st.rssi);
+  drawRow(94, "WiFi", st.wifi_connected ? line : "disconnected", short_right);
+  snprintf(line, sizeof(line), "%.1f C", settingsTempOffset());
+  drawRow(116, "Offset", line, short_right);
   snprintf(line, sizeof(line), "%u samples", (unsigned)historyCount());
-  row("History", line);
+  drawRow(138, "History", line, short_right);
+
+  drawRow(156, "Name", kHostname, full_right);
+  drawRow(178, "SSID", st.ssid[0] ? st.ssid : (wifiIsApMode() ? kApSsid : "-"), full_right);
+  drawRow(200, "IP", st.ip, full_right);
+  drawRow(222, "MAC", st.mac, full_right);
+  drawRow(244, "MQTT", st.mqtt_connected ? "connected" : "off / disconnected", full_right);
+  snprintf(line, sizeof(line), "every %u updates", (unsigned)settingsFullRefreshEvery());
+  drawRow(266, "Refresh", line, full_right);
 
   char url[64];
   if (st.wifi_connected) {
@@ -377,10 +421,22 @@ static void renderInfo(const AppState &st) {
   } else {
     snprintf(url, sizeof(url), "http://%s/", st.ip[0] ? st.ip : "192.168.4.1");
   }
-  drawQr(268, 48, 4, url);
+  drawQr(qr_x, qr_y, qr_scale, url);
+
   g_display.setFont();
-  g_display.setCursor(268, 176);
-  g_display.print("WebUI QR");
+  const char *qr_label = "WebUI QR";
+  int16_t x1 = 0;
+  int16_t y1 = 0;
+  uint16_t tw = 0;
+  uint16_t th = 0;
+  g_display.getTextBounds(qr_label, 0, 0, &x1, &y1, &tw, &th);
+  const int16_t qr_dim = 29 * qr_scale;
+  int16_t label_x = qr_x + (qr_dim - (int16_t)tw) / 2;
+  if (label_x < qr_x - 2) {
+    label_x = qr_x - 2;
+  }
+  g_display.setCursor(label_x, 132);
+  g_display.print(qr_label);
 }
 
 static void renderWifiReset() {
