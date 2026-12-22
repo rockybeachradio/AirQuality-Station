@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.1.1"
+#define FW_VERSION "2.1.2"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION

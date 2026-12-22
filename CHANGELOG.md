@@ -1,5 +1,15 @@
 # AirQuality Station – CHANGELOG
 
+## [2.1.2] (2026-12-22) – iOS WebUI focus/zoom fix and e-paper header restore
+- **iOS Safari auto-zoom:** Full WebUI (`/?full=1`) and captive-portal inputs, selects, and buttons now use `font-size: 16px` plus `touch-action: manipulation`, so focusing a field no longer zooms the page.
+- **No forced SSID focus:** Selecting Manual SSID no longer calls `.focus()` on the SSID field in either the full WebUI or the Wi-Fi setup portal.
+- **Settings-tab DOM stability:** The 5-second status poll rebuilds AirQuality cards only while that tab is visible, writes header/Settings text only when values change, and leaves a focused input untouched. Wi-Fi scan runs once when Settings is first opened.
+- **Captive portal usability:** Password field has a Show/Hide toggle and a one-line hint to open `http://192.168.4.1` in Safari for iOS Password Manager AutoFill.
+- **E-paper header:** Weekday and date are restored on the top-left (`Tue  22 Dec 2026`). The threshold warning `!` triangle moves to the top-right, immediately left of the Wi-Fi icon (and left of the update icon when both are shown), without overlapping the centered `HH:MM` clock.
+- **E-paper units:** Each metric unit is drawn immediately after the measured value width (`getTextBounds`) with 6 px spacing. Temperature uses a drawn degree ring plus `C` (`°C`) because FreeSansBold9pt7b is Adafruit GFX 7-bit ASCII and has no degree glyph. Alert pills keep framing the value, with the unit placed after the pill padding.
+- **WebFlasher header:** `Firmware v2.1.2` now sits under the tagline as a muted-blue badge. The bottom version footer is removed.
+- Firmware version is now `2.1.2`. WebFlasher images and `manifest.json` are updated accordingly.
+
 ## v2.1.1 (2026-12-22) – iPhone AP stability and lightweight Wi-Fi setup portal
 - **iPhone captive-portal disconnect fix:** `GET /api/wifi/scan` no longer runs a blocking `WiFi.scanNetworks()` inside the WebServer handler. Before `AirQuality-Station` starts, the firmware briefly uses `WIFI_STA`, caches a deduplicated RSSI-sorted scan in `g_scan_cache[2048]`, then brings up AP+STA. Default scan requests return that cache immediately with no radio channel hopping.
 - **Non-blocking rescan:** `GET /api/wifi/scan?rescan=1` starts `WiFi.scanNetworks(true, false, false, 120)` so SoftAP stays alive. Clients poll `GET /api/wifi/scan?status=1` for `{"scanning":bool,"networks":[...]}` until the async scan finishes.
