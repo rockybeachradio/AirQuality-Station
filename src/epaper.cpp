@@ -154,12 +154,12 @@ static void drawWifiIcon(int16_t cx, int16_t cy, bool connected, int8_t rssi) {
   }
 }
 
-static void drawDegreeC(int16_t x, int16_t baseline, uint16_t color) {
+static void drawDegreeUnit(int16_t x, int16_t baseline, char unit_char, uint16_t color) {
   // FreeSansBold9pt7b is Adafruit GFX 7-bit ASCII and has no '°' glyph.
   g_display.drawCircle(x + 2, baseline - 11, 2, color);
   g_display.setTextColor(color);
   g_display.setCursor(x + 6, baseline);
-  g_display.print("C");
+  g_display.print(unit_char == 'F' ? "F" : "C");
 }
 
 // Compact 5x7-style units: FreeSansBold9pt7b has no µ/³, and the sparkline
@@ -210,8 +210,8 @@ static int16_t unitWidth(const char *unit) {
   if (!unit || !unit[0]) {
     return 0;
   }
-  if (unit[0] == 'C' && unit[1] == '\0') {
-    return 16;  // degree ring + C
+  if ((unit[0] == 'C' || unit[0] == 'F') && unit[1] == '\0') {
+    return 16;  // degree ring + C/F
   }
   if (strcmp(unit, "ugm3") == 0) {
     return kUgPerM3Width;
@@ -266,8 +266,8 @@ static void drawMetricRow(int16_t y, const char *label, float value, int decimal
         unit_x = min_x;
       }
     }
-    if (unit[0] == 'C' && unit[1] == '\0') {
-      drawDegreeC(unit_x, baseline, GxEPD_BLACK);
+    if ((unit[0] == 'C' || unit[0] == 'F') && unit[1] == '\0') {
+      drawDegreeUnit(unit_x, baseline, unit[0], GxEPD_BLACK);
     } else if (strcmp(unit, "ugm3") == 0) {
       drawUgPerM3(unit_x, baseline, GxEPD_BLACK);
     } else if (strcmp(unit, "Idx") == 0) {
@@ -312,7 +312,10 @@ static void renderDashboard(const AppState &st) {
 
   const int16_t row0 = 32;
   const int16_t row_h = 33;
-  drawMetricRow(row0 + 0 * row_h, "Temp", r.temperature, 1, "C", 5, alerts.temp);
+  const bool fahrenheit = settingsGet().temp_unit[0] == 'F';
+  const float temp_shown =
+      fahrenheit ? (r.temperature * 9.0f / 5.0f + 32.0f) : r.temperature;
+  drawMetricRow(row0 + 0 * row_h, "Temp", temp_shown, 1, fahrenheit ? "F" : "C", 5, alerts.temp);
   drawMetricRow(row0 + 1 * row_h, "RH", r.humidity, 0, "%", 4, alerts.humidity);
   drawMetricRow(row0 + 2 * row_h, "VOC", r.voc, 0, "Idx", 6, alerts.voc);
   drawMetricRow(row0 + 3 * row_h, "NOx", r.nox, 0, "Idx", 7, alerts.nox);

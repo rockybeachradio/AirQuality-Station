@@ -26,6 +26,8 @@ static uint32_t g_test_started = 0;
 static uint32_t g_ap_shutdown_at = 0;
 static bool g_keep_ap_on_fail = false;
 static wl_status_t g_last_sta_status = WL_IDLE_STATUS;
+static uint8_t g_sta_boot_attempts = 0;
+static uint32_t g_ap_sta_retry_at = 0;
 
 struct ScanNet {
   char ssid[kSsidMax + 1];
@@ -187,6 +189,7 @@ static void startAp() {
   g_ap_mode = true;
   g_sta_connecting = false;
   g_ap_shutdown_at = 0;
+  g_ap_sta_retry_at = millis() + kWifiApStaRetryMs;
   char ip[16];
   snprintf(ip, sizeof(ip), "%s", WiFi.softAPIP().toString().c_str());
   appStateSetWifi(false, ip, kApSsid, 0);
@@ -231,6 +234,8 @@ static void startApStaTest() {
 
 static void onStaConnected() {
   g_sta_connecting = false;
+  g_sta_boot_attempts = 0;
+  g_ap_sta_retry_at = 0;
   char ip[16];
   snprintf(ip, sizeof(ip), "%s", WiFi.localIP().toString().c_str());
   char ssid[kSsidMax + 1];
@@ -315,6 +320,7 @@ void wifiBegin() {
   fillMac();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
+  g_sta_boot_attempts = 0;
   if (settingsHasWifi()) {
     startSta();
   } else {
@@ -362,6 +368,31 @@ void wifiLoop() {
   }
 
   if (g_ap_mode && g_test_state != WifiTestState::Connected) {
+    // Keep serving the captive portal, but never trap a station that still
+    // has saved credentials. Retry STA in the background and drop the AP
+    // once the LAN association succeeds.
+    if (settingsHasWifi() && g_test_state != WifiTestState::Connecting) {
+      if (WiFi.status() == WL_CONNECTED) {
+        finishApAfterSuccess();
+        return;
+      }
+      const bool ap_client_busy = WiFi.softAPgetStationNum() > 0;
+      if (g_sta_connecting) {
+        wl_status_t st = WiFi.status();
+        g_last_sta_status = st;
+        if (millis() - g_connect_started > kWifiConnectTimeoutMs) {
+          g_sta_connecting = false;
+          WiFi.disconnect(false, false);
+          g_ap_sta_retry_at = millis() + kWifiApStaRetryMs;
+        }
+      } else if (!ap_client_busy &&
+                 (g_ap_sta_retry_at == 0 || (int32_t)(millis() - g_ap_sta_retry_at) >= 0)) {
+        if (WiFi.getMode() != WIFI_AP_STA) {
+          WiFi.mode(WIFI_AP_STA);
+        }
+        beginStaConnect();
+      }
+    }
     return;
   }
 
@@ -390,6 +421,14 @@ void wifiLoop() {
     wl_status_t st = WiFi.status();
     g_last_sta_status = st;
     if (millis() - g_connect_started > kWifiConnectTimeoutMs) {
+      g_sta_boot_attempts++;
+      if (settingsHasWifi() && g_sta_boot_attempts < kWifiStaBootAttempts) {
+        Serial.printf("WiFi STA attempt %u/%u timed out, retrying\n",
+                      (unsigned)g_sta_boot_attempts, (unsigned)kWifiStaBootAttempts);
+        WiFi.disconnect(false, false);
+        beginStaConnect();
+        return;
+      }
       Serial.println("WiFi STA timeout, starting AP fallback");
       g_test_state = WifiTestState::Failed;
       strncpy(g_test_reason, reasonFromStatus(st, true), sizeof(g_test_reason) - 1);

@@ -46,6 +46,8 @@ struct Settings {
   char dns[kIpStrMax + 1];
   char web_user[kUserMax + 1];
   char web_password[kPassMax + 1];
+  char ui_lang[4];
+  char temp_unit[2];
 };
 
 void settingsInit();
