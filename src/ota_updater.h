@@ -11,6 +11,8 @@ struct OtaStatus {
   bool checking;
   bool updating;
   uint8_t progress;
+  uint32_t last_check_unix;
+  char last_check[24];
 };
 
 void otaUpdaterBegin();

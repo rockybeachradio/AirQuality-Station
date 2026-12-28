@@ -49,6 +49,12 @@ struct Settings {
   char ui_lang[4];
   char temp_unit[2];
   char device_name[kDeviceNameMax + 1];
+  char web_url[kWebUrlMax + 1];
+  char ipv6_mode[8];
+  char ipv6_addr[kIpv6StrMax + 1];
+  uint8_t ipv6_prefix;
+  char ipv6_gw[kIpv6StrMax + 1];
+  char ipv6_dns[kIpv6StrMax + 1];
 };
 
 void settingsInit();

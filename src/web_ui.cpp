@@ -16,9 +16,11 @@
 #include "epaper.h"
 #include "history.h"
 #include "mqtt_ha.h"
+#include "net_util.h"
 #include "ota_updater.h"
 #include "sen55.h"
 #include "settings.h"
+#include "sys_info.h"
 #include "touch_input.h"
 #include "web_page.h"
 #include "webhook.h"
@@ -141,6 +143,15 @@ static void handleStatus() {
   jsonEscape(ui_lang, sizeof(ui_lang), cfg.ui_lang);
   jsonEscape(temp_unit, sizeof(temp_unit), cfg.temp_unit);
   jsonEscape(device_name, sizeof(device_name), cfg.device_name);
+  char web_url[kWebUrlMax * 2 + 1];
+  jsonEscape(web_url, sizeof(web_url), cfg.web_url);
+  char ipv6_mode[16];
+  jsonEscape(ipv6_mode, sizeof(ipv6_mode), cfg.ipv6_mode);
+  static char ipv6_json[768];
+  wifiIpv6Json(ipv6_json, sizeof(ipv6_json));
+  SysInfo sys = sysInfoSnapshot();
+  char last_check[48];
+  jsonEscape(last_check, sizeof(last_check), ota.last_check);
   char dew_point[16];
   char abs_humidity[16];
   jsonNumOrNull(dew_point, sizeof(dew_point), st.readings.valid,
@@ -162,6 +173,7 @@ static void handleStatus() {
            "\"mqtt_enabled\":%s,\"webhook_enabled\":%s,\"webhook_error\":%s,"
            "\"ip\":\"%s\",\"ssid\":\"%s\",\"mac\":\"%s\",\"history\":%u,"
            "\"ui_lang\":\"%s\",\"temp_unit\":\"%s\",\"device_name\":\"%s\","
+           "\"web_url\":\"%s\",\"display_interval_s\":%u,\"ipv6_mode\":\"%s\",\"ipv6\":%s,"
            "\"temp_min\":%.1f,\"temp_max\":%.1f,\"humidity_min\":%.1f,\"humidity_max\":%.1f,"
            "\"voc_max\":%.1f,\"nox_max\":%.1f,\"pm1_max\":%.1f,\"pm25_max\":%.1f,"
            "\"pm4_max\":%.1f,\"pm10_max\":%.1f,"
@@ -175,7 +187,11 @@ static void handleStatus() {
            "\"pm10_info_max\":%.1f,\"hysteresis_pct\":%.1f},"
            "\"ota\":{\"current_version\":\"%s\",\"latest_version\":\"%s\",\"update_available\":%s,"
            "\"checking\":%s,\"updating\":%s,\"progress\":%u,\"error\":\"%s\",\"message\":\"%s\","
-           "\"download_url\":\"%s\"}}",
+           "\"download_url\":\"%s\",\"last_check\":\"%s\",\"last_check_unix\":%lu},"
+           "\"system\":{\"cpu_pct\":%.1f,\"cpu_peak_pct\":%.1f,\"heap_pct\":%.1f,\"heap_peak_pct\":%.1f,"
+           "\"heap_used_kb\":%u,\"heap_total_kb\":%u,\"heap_free_kb\":%u,\"heap_min_free_kb\":%u,"
+           "\"app_pct\":%.1f,\"app_used_mb\":%.2f,\"app_total_mb\":%.2f,"
+           "\"fs_pct\":%.1f,\"fs_used_kb\":%.0f,\"fs_total_kb\":%.0f}}",
            kHostname, kFirmwareVersion, st.readings.valid ? "true" : "false", st.readings.pm1,
            st.readings.pm25, st.readings.pm4, st.readings.pm10, st.readings.humidity,
            st.readings.temperature, st.readings.voc, st.readings.nox, dew_point, abs_humidity,
@@ -184,7 +200,8 @@ static void handleStatus() {
            st.mqtt_connected ? "true" : "false", wifiIsApMode() ? "true" : "false",
            cfg.mqtt_enabled ? "true" : "false", cfg.webhook_enabled ? "true" : "false",
            webhookHasError() ? "true" : "false", ip, ssid, mac,
-           (unsigned)historyCount(), ui_lang, temp_unit, device_name, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
+           (unsigned)historyCount(), ui_lang, temp_unit, device_name, web_url,
+           (unsigned)(kDisplayIntervalMs / 1000), ipv6_mode, ipv6_json, cfg.temp_min, cfg.temp_max, cfg.humidity_min,
            cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max, cfg.pm25_max, cfg.pm4_max,
            cfg.pm10_max, alerts_json, info_alerts_json, alertsOverallStatus(), cfg.temp_min,
            cfg.temp_max, cfg.humidity_min, cfg.humidity_max, cfg.voc_max, cfg.nox_max, cfg.pm1_max,
@@ -193,7 +210,10 @@ static void handleStatus() {
            cfg.pm1_info_max, cfg.pm25_info_max, cfg.pm4_info_max, cfg.pm10_info_max,
            cfg.hysteresis_pct, ota.current_version, latest, ota.update_available ? "true" : "false",
            ota.checking ? "true" : "false", ota.updating ? "true" : "false", (unsigned)ota.progress,
-           ota_err, ota_err, dl);
+           ota_err, ota_err, dl, last_check, (unsigned long)ota.last_check_unix, sys.cpu_pct,
+           sys.cpu_peak_pct, sys.heap_pct, sys.heap_peak_pct, (unsigned)sys.heap_used_kb,
+           (unsigned)sys.heap_total_kb, (unsigned)sys.heap_free_kb, (unsigned)sys.heap_min_free_kb,
+           sys.app_pct, sys.app_used_mb, sys.app_total_mb, sys.fs_pct, sys.fs_used_kb, sys.fs_total_kb);
   sendJson(200, json);
 }
 
@@ -288,6 +308,13 @@ static void handleGetSettings() {
   doc["ui_lang"] = s.ui_lang;
   doc["temp_unit"] = s.temp_unit;
   doc["device_name"] = s.device_name;
+  doc["web_url"] = s.web_url;
+  doc["ipv6_mode"] = s.ipv6_mode;
+  doc["ipv6_addr"] = s.ipv6_addr;
+  doc["ipv6_prefix"] = s.ipv6_prefix;
+  doc["ipv6_gw"] = s.ipv6_gw;
+  doc["ipv6_dns"] = s.ipv6_dns;
+  doc["display_interval_s"] = kDisplayIntervalMs / 1000;
   String out;
   serializeJson(doc, out);
   g_server.send(200, "application/json", out);
@@ -495,6 +522,49 @@ static void handlePostSettings() {
       display_changed = true;
     }
   }
+  if (!doc["web_url"].isNull()) {
+    copyJsonString(doc["web_url"], s.web_url, sizeof(s.web_url));
+    if (!netValidWebUrl(s.web_url)) {
+      sendJson(400, "{\"ok\":false,\"error\":\"invalid web_url\"}");
+      return;
+    }
+    display_changed = true;
+  }
+  if (!doc["ipv6_mode"].isNull()) {
+    copyJsonString(doc["ipv6_mode"], s.ipv6_mode, sizeof(s.ipv6_mode));
+    net_changed = true;
+  }
+  if (!doc["ipv6_addr"].isNull()) {
+    copyJsonString(doc["ipv6_addr"], s.ipv6_addr, sizeof(s.ipv6_addr));
+    net_changed = true;
+  }
+  if (!doc["ipv6_prefix"].isNull()) {
+    s.ipv6_prefix = doc["ipv6_prefix"].as<uint8_t>();
+    net_changed = true;
+  }
+  if (!doc["ipv6_gw"].isNull()) {
+    copyJsonString(doc["ipv6_gw"], s.ipv6_gw, sizeof(s.ipv6_gw));
+    net_changed = true;
+  }
+  if (!doc["ipv6_dns"].isNull()) {
+    copyJsonString(doc["ipv6_dns"], s.ipv6_dns, sizeof(s.ipv6_dns));
+    net_changed = true;
+  }
+  if (strcmp(s.ipv6_mode, "static") == 0) {
+    IPAddress parsed;
+    if (!netParseIpv6(s.ipv6_addr, parsed) || !netValidIpv6Prefix(s.ipv6_prefix)) {
+      sendJson(400, "{\"ok\":false,\"error\":\"invalid ipv6 static address\"}");
+      return;
+    }
+    if (s.ipv6_gw[0] && !netParseIpv6(s.ipv6_gw, parsed)) {
+      sendJson(400, "{\"ok\":false,\"error\":\"invalid ipv6 gateway\"}");
+      return;
+    }
+    if (s.ipv6_dns[0] && !netParseIpv6(s.ipv6_dns, parsed)) {
+      sendJson(400, "{\"ok\":false,\"error\":\"invalid ipv6 dns\"}");
+      return;
+    }
+  }
 
   settingsSave(s);
   mqttReload();
@@ -542,6 +612,8 @@ static void sendOtaStatusJson(int code) {
   doc["error"] = ota.error;
   doc["message"] = ota.error;
   doc["download_url"] = ota.download_url;
+  doc["last_check"] = ota.last_check;
+  doc["last_check_unix"] = ota.last_check_unix;
   String out;
   serializeJson(doc, out);
   g_server.send(code, "application/json", out);
@@ -709,6 +781,12 @@ static void handleConfigExport() {
   doc["ui_lang"] = s.ui_lang;
   doc["temp_unit"] = s.temp_unit;
   doc["device_name"] = s.device_name;
+  doc["web_url"] = s.web_url;
+  doc["ipv6_mode"] = s.ipv6_mode;
+  doc["ipv6_addr"] = s.ipv6_addr;
+  doc["ipv6_prefix"] = s.ipv6_prefix;
+  doc["ipv6_gw"] = s.ipv6_gw;
+  doc["ipv6_dns"] = s.ipv6_dns;
   String out;
   serializeJsonPretty(doc, out);
   g_server.sendHeader("Content-Disposition", "attachment; filename=\"airquality-config.json\"");
@@ -822,6 +900,18 @@ static void handleConfigImport() {
   if (!doc["device_name"].isNull()) {
     copyJsonString(doc["device_name"], s.device_name, sizeof(s.device_name));
   }
+  if (!doc["web_url"].isNull()) {
+    copyJsonString(doc["web_url"], s.web_url, sizeof(s.web_url));
+    if (!netValidWebUrl(s.web_url)) {
+      sendJson(400, "{\"ok\":false,\"error\":\"invalid web_url\"}");
+      return;
+    }
+  }
+  if (!doc["ipv6_mode"].isNull()) copyJsonString(doc["ipv6_mode"], s.ipv6_mode, sizeof(s.ipv6_mode));
+  if (!doc["ipv6_addr"].isNull()) copyJsonString(doc["ipv6_addr"], s.ipv6_addr, sizeof(s.ipv6_addr));
+  if (!doc["ipv6_prefix"].isNull()) s.ipv6_prefix = doc["ipv6_prefix"].as<uint8_t>();
+  if (!doc["ipv6_gw"].isNull()) copyJsonString(doc["ipv6_gw"], s.ipv6_gw, sizeof(s.ipv6_gw));
+  if (!doc["ipv6_dns"].isNull()) copyJsonString(doc["ipv6_dns"], s.ipv6_dns, sizeof(s.ipv6_dns));
   settingsSave(s);
   mqttReload();
   webhookReload();
@@ -850,10 +940,23 @@ static void handleTouch() {
   }
   const int raw = touchRawLevel();
   const bool pressed = touchIsPressed();
-  char json[64];
-  snprintf(json, sizeof(json), "{\"pressed\":%s,\"raw\":%d,\"armed\":%s}", pressed ? "true" : "false",
-           raw, touchIsArmed() ? "true" : "false");
+  char json[160];
+  snprintf(json, sizeof(json),
+           "{\"pressed\":%s,\"raw\":%d,\"armed\":%s,\"press_count\":%lu,\"last_press_ms\":%lu}",
+           pressed ? "true" : "false", raw, touchIsArmed() ? "true" : "false",
+           (unsigned long)touchPressCount(), (unsigned long)touchLastPressMs());
   sendJson(200, json);
+}
+
+static void handleTouchPress() {
+  if (!requireAuth()) {
+    return;
+  }
+  if (!touchTriggerShortPress()) {
+    sendJson(409, "{\"ok\":false,\"error\":\"touch ignored during OTA\"}");
+    return;
+  }
+  sendJson(200, "{\"ok\":true,\"action\":\"short_press\"}");
 }
 
 static void handleNotFound() {
@@ -872,6 +975,7 @@ void webBegin() {
   g_server.on("/api/settings", HTTP_GET, handleGetSettings);
   g_server.on("/api/settings", HTTP_POST, handlePostSettings);
   g_server.on("/api/touch", HTTP_GET, handleTouch);
+  g_server.on("/api/touch/press", HTTP_POST, handleTouchPress);
   g_server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
   g_server.on("/api/wifi/status", HTTP_GET, handleWifiStatus);
   g_server.on("/api/ota/check", HTTP_POST, handleOtaCheck);

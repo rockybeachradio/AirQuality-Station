@@ -6,7 +6,7 @@
 // Firmware identity
 // -----------------------------------------------------------------------------
 #ifndef FW_VERSION
-#define FW_VERSION "2.4.0"
+#define FW_VERSION "2.5.0"
 #endif
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION FW_VERSION
@@ -154,7 +154,7 @@ static constexpr UBaseType_t kDisplayTaskPriority = 1;
 // -----------------------------------------------------------------------------
 // Buffer sizes (fixed, no heap churn in loops)
 // -----------------------------------------------------------------------------
-static constexpr size_t kJsonStatusBytes = 5120;
+static constexpr size_t kJsonStatusBytes = 8192;
 static constexpr size_t kLineBufBytes = 192;
 static constexpr size_t kSsidMax = 32;
 static constexpr size_t kPassMax = 64;
@@ -166,3 +166,7 @@ static constexpr size_t kIpStrMax = 15;
 static constexpr size_t kWifiScanMax = 24;
 static constexpr size_t kDeviceNameMax = 39;
 static constexpr const char *kDefaultDeviceName = "AirQuality Station";
+static constexpr size_t kIpv6StrMax = 45;
+static constexpr size_t kWebUrlMax = 128;
+static constexpr uint8_t kDefaultIpv6Prefix = 64;
+static constexpr uint8_t kIpv6AddrMax = 8;

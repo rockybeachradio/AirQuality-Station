@@ -45,11 +45,19 @@ static void formatValue(char *buf, size_t len, float v, int decimals) {
   }
 }
 
+static uint8_t g_qr_buf[256];
+
 static void drawQr(int16_t x, int16_t y, int16_t scale, const char *text) {
   QRCode qrcode;
-  uint8_t buf[qrcode_getBufferSize(3)];
-  if (qrcode_initText(&qrcode, buf, 3, ECC_LOW, text) != 0) {
+  int version = 3;
+  while (version <= 6 && qrcode_initText(&qrcode, g_qr_buf, version, ECC_LOW, text) != 0) {
+    version++;
+  }
+  if (version > 6) {
     return;
+  }
+  if (version > 3) {
+    scale = 2;
   }
   int16_t dim = (int16_t)qrcode.size * scale;
   g_display.fillRect(x - 2, y - 2, dim + 4, dim + 4, GxEPD_WHITE);
@@ -441,20 +449,22 @@ static void renderInfo(const AppState &st) {
   Settings info_cfg = settingsGet();
   drawRow(156, "Name", info_cfg.device_name[0] ? info_cfg.device_name : kDefaultDeviceName, full_right);
   drawRow(178, "SSID", st.ssid[0] ? st.ssid : (wifiIsApMode() ? kApSsid : "-"), full_right);
-  drawRow(200, "IP", st.ip, full_right);
-  drawRow(222, "MAC", st.mac, full_right);
-  drawRow(244, "MQTT", st.mqtt_connected ? "connected" : "off / disconnected", full_right);
-  snprintf(line, sizeof(line), "every %u updates", (unsigned)settingsFullRefreshEvery());
-  drawRow(266, "Refresh", line, full_right);
+  drawRow(196, "IP", st.ip, full_right);
+  char ipv6[48];
+  wifiIpv6Summary(ipv6, sizeof(ipv6));
+  drawRow(214, "IPv6", ipv6[0] ? ipv6 : "-", full_right);
+  drawRow(232, "MAC", st.mac, full_right);
+  drawRow(250, "MQTT", st.mqtt_connected ? "connected" : "off / disconnected", full_right);
 
-  char url[64];
-  if (st.wifi_connected) {
-    char host[33];
-    wifiMdnsHostname(host, sizeof(host));
-    snprintf(url, sizeof(url), "http://%s.local/", host);
+  char url[kWebUrlMax + 1];
+  if (info_cfg.web_url[0]) {
+    snprintf(url, sizeof(url), "%s", info_cfg.web_url);
+  } else if (st.wifi_connected) {
+    snprintf(url, sizeof(url), "http://%s/", st.ip[0] ? st.ip : "0.0.0.0");
   } else {
     snprintf(url, sizeof(url), "http://%s/", st.ip[0] ? st.ip : "192.168.4.1");
   }
+  drawRow(268, "WebUI", url, full_right);
   drawQr(qr_x, qr_y, qr_scale, url);
 
   g_display.setFont();

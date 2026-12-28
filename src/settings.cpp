@@ -111,6 +111,27 @@ static void clampSettings(Settings &s) {
     strncpy(s.device_name, kDefaultDeviceName, sizeof(s.device_name) - 1);
     s.device_name[sizeof(s.device_name) - 1] = '\0';
   }
+
+  char *url = s.web_url;
+  while (*url == ' ' || *url == '\t') {
+    url++;
+  }
+  if (url != s.web_url) {
+    memmove(s.web_url, url, strlen(url) + 1);
+  }
+  size_t url_n = strlen(s.web_url);
+  while (url_n > 0 && (s.web_url[url_n - 1] == ' ' || s.web_url[url_n - 1] == '\t' ||
+                       s.web_url[url_n - 1] == '/')) {
+    s.web_url[--url_n] = '\0';
+  }
+
+  if (strcmp(s.ipv6_mode, "off") != 0 && strcmp(s.ipv6_mode, "static") != 0) {
+    strncpy(s.ipv6_mode, "auto", sizeof(s.ipv6_mode) - 1);
+    s.ipv6_mode[sizeof(s.ipv6_mode) - 1] = '\0';
+  }
+  if (s.ipv6_prefix < 1 || s.ipv6_prefix > 128) {
+    s.ipv6_prefix = kDefaultIpv6Prefix;
+  }
 }
 
 static void loadDefaults(Settings &s) {
@@ -148,6 +169,8 @@ static void loadDefaults(Settings &s) {
   strncpy(s.ui_lang, "en", sizeof(s.ui_lang) - 1);
   strncpy(s.temp_unit, "C", sizeof(s.temp_unit) - 1);
   strncpy(s.device_name, kDefaultDeviceName, sizeof(s.device_name) - 1);
+  strncpy(s.ipv6_mode, "auto", sizeof(s.ipv6_mode) - 1);
+  s.ipv6_prefix = kDefaultIpv6Prefix;
 }
 
 static void nvsLogSpace() {
@@ -232,6 +255,22 @@ void settingsInit() {
   if (g_prefs.isKey("dev_name")) {
     g_prefs.getString("dev_name", g_settings.device_name, sizeof(g_settings.device_name));
   }
+  if (g_prefs.isKey("web_url")) {
+    g_prefs.getString("web_url", g_settings.web_url, sizeof(g_settings.web_url));
+  }
+  if (g_prefs.isKey("ipv6_mode")) {
+    g_prefs.getString("ipv6_mode", g_settings.ipv6_mode, sizeof(g_settings.ipv6_mode));
+  }
+  if (g_prefs.isKey("ipv6_addr")) {
+    g_prefs.getString("ipv6_addr", g_settings.ipv6_addr, sizeof(g_settings.ipv6_addr));
+  }
+  g_settings.ipv6_prefix = g_prefs.getUChar("ipv6_prefix", kDefaultIpv6Prefix);
+  if (g_prefs.isKey("ipv6_gw")) {
+    g_prefs.getString("ipv6_gw", g_settings.ipv6_gw, sizeof(g_settings.ipv6_gw));
+  }
+  if (g_prefs.isKey("ipv6_dns")) {
+    g_prefs.getString("ipv6_dns", g_settings.ipv6_dns, sizeof(g_settings.ipv6_dns));
+  }
   clampSettings(g_settings);
 }
 
@@ -293,6 +332,12 @@ void settingsSave(const Settings &in) {
   putStr("ui_lang", s.ui_lang);
   putStr("temp_unit", s.temp_unit);
   putStr("dev_name", s.device_name);
+  putStr("web_url", s.web_url);
+  putStr("ipv6_mode", s.ipv6_mode);
+  putStr("ipv6_addr", s.ipv6_addr);
+  g_prefs.putUChar("ipv6_prefix", s.ipv6_prefix);
+  putStr("ipv6_gw", s.ipv6_gw);
+  putStr("ipv6_dns", s.ipv6_dns);
 }
 
 bool settingsHasWifi() {

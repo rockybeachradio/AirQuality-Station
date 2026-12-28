@@ -10,6 +10,7 @@
 #include "ota_updater.h"
 #include "sen55.h"
 #include "settings.h"
+#include "sys_info.h"
 #include "touch_input.h"
 #include "web_ui.h"
 #include "webhook.h"
@@ -27,8 +28,20 @@ static uint32_t g_touch_high_since = 0;
 static bool g_touch_long_fired = false;
 static bool g_touch_armed = false;
 static uint32_t g_touch_idle_since = 0;
+static volatile uint32_t g_touch_press_count = 0;
+static volatile uint32_t g_touch_last_press_ms = 0;
+static volatile bool g_touch_digital_request = false;
 
 int touchRawLevel() { return digitalRead(kPinTouch) == HIGH ? 1 : 0; }
+
+uint32_t touchPressCount() { return g_touch_press_count; }
+
+uint32_t touchLastPressMs() { return g_touch_last_press_ms; }
+
+void touchLatchPress() {
+  g_touch_press_count = g_touch_press_count + 1;
+  g_touch_last_press_ms = millis();
+}
 
 bool touchIsPressed() {
   const int raw = digitalRead(kPinTouch);
@@ -113,6 +126,16 @@ static void showInfoPage() {
   g_info_until = millis() + kInfoPageDurationMs;
 }
 
+bool touchTriggerShortPress() {
+  AppState st = appStateSnapshot();
+  if (st.ota_in_progress) {
+    return false;
+  }
+  touchLatchPress();
+  g_touch_digital_request = true;
+  return true;
+}
+
 static void resetWifiFromTouch() {
   AppState st = appStateSnapshot();
   if (st.ota_in_progress) {
@@ -145,6 +168,7 @@ void setup() {
     epaperStartTask();
   }
 
+  sysInfoBegin();
   wifiBegin();
   webBegin();
   mqttBegin();
@@ -158,6 +182,7 @@ void setup() {
 void loop() {
   esp_task_wdt_reset();
 
+  sysInfoLoop();
   wifiLoop();
   webLoop();
   mqttLoop();
@@ -199,9 +224,14 @@ void loop() {
 
   TouchEvent te = touchEvent();
   if (te == TouchEvent::ShortPress) {
+    touchLatchPress();
     showInfoPage();
   } else if (te == TouchEvent::LongPress) {
     resetWifiFromTouch();
+  }
+  if (g_touch_digital_request) {
+    g_touch_digital_request = false;
+    showInfoPage();
   }
 
   st = appStateSnapshot();

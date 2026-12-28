@@ -3,12 +3,16 @@
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WiFi.h>
+#include <esp_netif.h>
+#include <mdns.h>
 #include <stdio.h>
+#include <strings.h>
 #include <string.h>
 #include <time.h>
 
 #include "app_state.h"
 #include "config.h"
+#include "net_util.h"
 #include "settings.h"
 
 static DNSServer g_dns;
@@ -28,6 +32,8 @@ static bool g_keep_ap_on_fail = false;
 static wl_status_t g_last_sta_status = WL_IDLE_STATUS;
 static uint8_t g_sta_boot_attempts = 0;
 static uint32_t g_ap_sta_retry_at = 0;
+static bool g_ipv6_static_applied = false;
+static uint32_t g_ipv6_wait_started = 0;
 
 struct ScanNet {
   char ssid[kSsidMax + 1];
@@ -204,9 +210,182 @@ static void currentHostname(char *buf, size_t len) {
   }
 }
 
+static bool ipv6Enabled() {
+  Settings s = settingsGet();
+  return strcmp(s.ipv6_mode, "off") != 0;
+}
+
+static void prepareIpv6() {
+  g_ipv6_static_applied = false;
+  g_ipv6_wait_started = 0;
+  if (ipv6Enabled()) {
+    WiFi.enableIPv6(true);
+  } else {
+    WiFi.enableIPv6(false);
+  }
+}
+
+static void wifiAnnounceMdnsIpv6() {
+  if (!g_mdns_started || !ipv6Enabled()) {
+    return;
+  }
+  esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  if (!netif) {
+    return;
+  }
+  mdns_netif_action(netif, MDNS_EVENT_ENABLE_IP6);
+  mdns_netif_action(netif, MDNS_EVENT_ANNOUNCE_IP6);
+}
+
+void wifiApplyIpv6Config() {
+  Settings s = settingsGet();
+  if (strcmp(s.ipv6_mode, "static") != 0 || !s.ipv6_addr[0]) {
+    return;
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+  IPAddress addr;
+  if (!netParseIpv6(s.ipv6_addr, addr)) {
+    Serial.println("Static IPv6 address invalid");
+    return;
+  }
+  esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  if (!netif) {
+    return;
+  }
+  const String link_local = WiFi.linkLocalIPv6().toString();
+  if (!link_local.length() || link_local == "0.0.0.0" || link_local.indexOf(':') < 0) {
+    if (g_ipv6_wait_started == 0) {
+      g_ipv6_wait_started = millis();
+    }
+    if ((millis() - g_ipv6_wait_started) < 8000) {
+      return;
+    }
+  }
+
+  esp_ip6_addr_t ip6{};
+  if (esp_netif_str_to_ip6(s.ipv6_addr, &ip6) != ESP_OK) {
+    Serial.println("Static IPv6 parse failed");
+    return;
+  }
+  esp_err_t err = esp_netif_add_ip6_address(netif, ip6, true);
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+    Serial.printf("Static IPv6 add failed: %s\n", esp_err_to_name(err));
+  } else {
+    Serial.printf("Static IPv6 %s/%u applied\n", s.ipv6_addr, (unsigned)s.ipv6_prefix);
+  }
+
+  if (s.ipv6_dns[0]) {
+    IPAddress dns;
+    if (netParseIpv6(s.ipv6_dns, dns)) {
+      esp_netif_dns_info_t info{};
+      info.ip.type = ESP_IPADDR_TYPE_V6;
+      memcpy(info.ip.u_addr.ip6.addr, (uint8_t *)&dns[0], 16);
+      esp_netif_set_dns_info(netif, ESP_NETIF_DNS_BACKUP, &info);
+    }
+  }
+  g_ipv6_static_applied = true;
+}
+
+int wifiIpv6Json(char *buf, size_t len) {
+  if (!buf || len < 8) {
+    return 0;
+  }
+  buf[0] = '[';
+  buf[1] = ']';
+  buf[2] = '\0';
+  if (WiFi.status() != WL_CONNECTED || !ipv6Enabled()) {
+    return 2;
+  }
+  esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  if (!netif) {
+    return 2;
+  }
+  esp_ip6_addr_t addrs[kIpv6AddrMax];
+  int n = esp_netif_get_all_ip6(netif, addrs);
+  if (n <= 0) {
+    return 2;
+  }
+  size_t used = 0;
+  buf[used++] = '[';
+  Settings s = settingsGet();
+  for (int i = 0; i < n; i++) {
+    char text[48];
+    IPAddress ip(IPv6, (const uint8_t *)addrs[i].addr, addrs[i].zone);
+    snprintf(text, sizeof(text), "%s", ip.toString().c_str());
+    const char *type = "other";
+    const esp_ip6_addr_type_t t = esp_netif_ip6_get_addr_type(&addrs[i]);
+    if (t == ESP_IP6_ADDR_IS_LINK_LOCAL) {
+      type = "link_local";
+    } else if (t == ESP_IP6_ADDR_IS_UNIQUE_LOCAL) {
+      type = "ula";
+    } else if (t == ESP_IP6_ADDR_IS_GLOBAL) {
+      type = "global";
+    }
+    const bool is_static = s.ipv6_addr[0] && strcasecmp(text, s.ipv6_addr) == 0;
+    if (used + 96 >= len) {
+      break;
+    }
+    used += (size_t)snprintf(buf + used, len - used, "%s{\"addr\":\"%s\",\"type\":\"%s\",\"static\":%s}",
+                             (used > 1) ? "," : "", text, type, is_static ? "true" : "false");
+  }
+  if (used + 2 < len) {
+    buf[used++] = ']';
+    buf[used] = '\0';
+  }
+  return (int)used;
+}
+
+void wifiIpv6Summary(char *buf, size_t len) {
+  if (!buf || len == 0) {
+    return;
+  }
+  buf[0] = '\0';
+  if (WiFi.status() != WL_CONNECTED || !ipv6Enabled()) {
+    return;
+  }
+  const String global = WiFi.globalIPv6().toString();
+  const String link = WiFi.linkLocalIPv6().toString();
+  if (global.indexOf(':') >= 0) {
+    snprintf(buf, len, "%s", global.c_str());
+  } else if (link.indexOf(':') >= 0) {
+    snprintf(buf, len, "%s", link.c_str());
+  }
+}
+
+bool wifiResolveNtpIpv4(char *s1, size_t n1, char *s2, size_t n2, char *s3, size_t n3) {
+  IPAddress a, b, c;
+  bool ok = false;
+  if (s1 && n1) {
+    if (netResolvePreferIpv4(kNtpServer1, a) && a.type() == IPv4) {
+      snprintf(s1, n1, "%s", a.toString().c_str());
+      ok = true;
+    } else {
+      snprintf(s1, n1, "%s", kNtpServer1);
+    }
+  }
+  if (s2 && n2) {
+    if (netResolvePreferIpv4(kNtpServer2, b) && b.type() == IPv4) {
+      snprintf(s2, n2, "%s", b.toString().c_str());
+    } else {
+      snprintf(s2, n2, "%s", kNtpServer2);
+    }
+  }
+  if (s3 && n3) {
+    if (netResolvePreferIpv4(kNtpServer3, c) && c.type() == IPv4) {
+      snprintf(s3, n3, "%s", c.toString().c_str());
+    } else {
+      snprintf(s3, n3, "%s", kNtpServer3);
+    }
+  }
+  return ok;
+}
+
 static void beginStaConnect() {
   Settings s = settingsGet();
   wifiApplyNetworkConfig();
+  prepareIpv6();
   char host[33];
   currentHostname(host, sizeof(host));
   WiFi.setHostname(host);
@@ -261,8 +440,15 @@ static void onStaConnected() {
       Serial.printf("mDNS: %s.local\n", host);
     }
   }
+  wifiAnnounceMdnsIpv6();
   wifiStartNtp();
+  wifiApplyIpv6Config();
   Serial.printf("WiFi connected, IP %s\n", ip);
+  char v6[48];
+  wifiIpv6Summary(v6, sizeof(v6));
+  if (v6[0]) {
+    Serial.printf("WiFi IPv6 %s\n", v6);
+  }
   if (!g_scanning && strcmp(g_scan_cache, "[]") == 0) {
     wifiScanRequestRescan();
   }
@@ -422,6 +608,14 @@ void wifiLoop() {
         appStateSetTimeSynced(true);
       }
     }
+    if (!g_ipv6_static_applied) {
+      wifiApplyIpv6Config();
+    }
+    static uint32_t last_mdns_v6 = 0;
+    if (millis() - last_mdns_v6 > 15000) {
+      last_mdns_v6 = millis();
+      wifiAnnounceMdnsIpv6();
+    }
     return;
   }
 
@@ -467,7 +661,11 @@ void wifiStartNtp() {
   if (g_ntp_started) {
     return;
   }
-  configTzTime(kTimezone, kNtpServer1, kNtpServer2, kNtpServer3);
+  char n1[48];
+  char n2[48];
+  char n3[48];
+  wifiResolveNtpIpv4(n1, sizeof(n1), n2, sizeof(n2), n3, sizeof(n3));
+  configTzTime(kTimezone, n1, n2, n3);
   g_ntp_started = true;
 }
 
@@ -554,6 +752,7 @@ void wifiApplyHostname() {
       Serial.printf("mDNS: %s.local\n", host);
     }
   }
+  wifiAnnounceMdnsIpv6();
 }
 
 void wifiPortalResetCredentials() {
