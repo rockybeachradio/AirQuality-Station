@@ -6,6 +6,7 @@
 
 #include "app_state.h"
 #include "config.h"
+#include "net_util.h"
 #include "settings.h"
 #include "wifi_portal.h"
 
@@ -51,9 +52,10 @@ void webhookLoop() {
            st.readings.pm10, st.readings.humidity, st.readings.temperature, st.readings.voc,
            st.readings.nox, (int)st.rssi, (unsigned long)((millis() - st.boot_ms) / 1000));
 
+  PreferIpv4Client client;
   HTTPClient http;
   http.setTimeout(4000);
-  if (!http.begin(s.webhook_url)) {
+  if (!http.begin(client, s.webhook_url)) {
     Serial.println("Webhook begin failed");
     g_attempted = true;
     g_last_ok = false;

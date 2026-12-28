@@ -8,11 +8,13 @@
 #include <esp_task_wdt.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "app_state.h"
 #include "config.h"
 #include "epaper.h"
 #include "history.h"
+#include "net_util.h"
 #include "wifi_portal.h"
 
 static SemaphoreHandle_t g_mutex = nullptr;
@@ -20,6 +22,7 @@ static TaskHandle_t g_task = nullptr;
 static OtaStatus g_status{};
 static volatile bool g_check_requested = false;
 static volatile bool g_install_requested = false;
+static volatile bool g_check_running = false;
 
 static void lock() {
   if (g_mutex) {
@@ -78,46 +81,102 @@ static void applyGithubHeaders(HTTPClient &http) {
   snprintf(ua, sizeof(ua), "AirQuality-Station/%s", kFirmwareVersion);
   http.addHeader("User-Agent", ua);
   http.addHeader("Accept", "application/vnd.github+json");
+  http.addHeader("X-GitHub-Api-Version", "2022-11-28");
+  static const char *kCollect[] = {"X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After",
+                                   "X-RateLimit-Limit"};
+  http.collectHeaders(kCollect, 4);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   http.setTimeout(15000);
   http.setReuse(false);
 }
 
-static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_len, char *err,
-                               size_t err_len) {
-  tag[0] = '\0';
-  url[0] = '\0';
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  if (!http.begin(client, kGithubLatestReleaseUrl)) {
-    snprintf(err, err_len, "HTTP/TLS download error (GitHub request failed)");
-    return false;
+class BoundedPrint : public Stream {
+ public:
+  BoundedPrint(char *buf, size_t cap) : buf_(buf), cap_(cap), used_(0) {
+    if (buf_ && cap_) {
+      buf_[0] = '\0';
+    }
   }
-  applyGithubHeaders(http);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    snprintf(err, err_len, "HTTP/TLS download error (GitHub HTTP %d)", code);
-    http.end();
-    return false;
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  size_t write(const uint8_t *data, size_t n) override {
+    if (!buf_ || cap_ == 0) {
+      return 0;
+    }
+    if (used_ + n >= cap_) {
+      overflow_ = true;
+      n = (used_ < cap_ - 1) ? (cap_ - 1 - used_) : 0;
+    }
+    if (n) {
+      memcpy(buf_ + used_, data, n);
+      used_ += n;
+      buf_[used_] = '\0';
+    }
+    return n;
   }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  size_t used() const { return used_; }
+  bool overflow() const { return overflow_; }
 
+ private:
+  char *buf_;
+  size_t cap_;
+  size_t used_;
+  bool overflow_ = false;
+};
+
+static void formatRateLimitError(HTTPClient &http, int code, char *err, size_t err_len) {
+  const String remaining = http.header("X-RateLimit-Remaining");
+  const String reset = http.header("X-RateLimit-Reset");
+  if ((code == 403 || code == 429) && remaining == "0" && reset.length()) {
+    const time_t reset_ts = (time_t)reset.toInt();
+    struct tm tmv {};
+    char when[24] = "";
+    if (reset_ts > 1700000000) {
+      localtime_r(&reset_ts, &tmv);
+      strftime(when, sizeof(when), "%H:%M", &tmv);
+    }
+    if (when[0]) {
+      snprintf(err, err_len, "GitHub API rate-limited. Try again after %s.", when);
+    } else {
+      snprintf(err, err_len, "GitHub API rate-limited (HTTP %d). Try again later.", code);
+    }
+    return;
+  }
+  if (code == 403 || code == 429) {
+    snprintf(err, err_len, "GitHub API refused the request (HTTP %d).", code);
+    return;
+  }
+  if (code < 0) {
+    snprintf(err, err_len, "GitHub connection failed (%d). Check internet / IPv4 DNS.", code);
+    return;
+  }
+  snprintf(err, err_len, "GitHub HTTP %d", code);
+}
+
+static bool parseReleaseJson(const char *json, char *tag, size_t tag_len, char *url, size_t url_len,
+                             char *err, size_t err_len) {
   JsonDocument filter;
   filter["tag_name"] = true;
+  filter["message"] = true;
   filter["assets"][0]["name"] = true;
   filter["assets"][0]["browser_download_url"] = true;
   JsonDocument doc;
-  DeserializationError jerr =
-      deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
-  http.end();
+  DeserializationError jerr = deserializeJson(doc, json, DeserializationOption::Filter(filter));
   if (jerr) {
-    snprintf(err, err_len, "Invalid GitHub JSON");
+    snprintf(err, err_len, "Invalid GitHub JSON (%s)", jerr.c_str());
     return false;
   }
 
   const char *tag_name = doc["tag_name"] | "";
   if (!tag_name[0]) {
-    snprintf(err, err_len, "Release tag missing");
+    const char *msg = doc["message"] | "";
+    if (msg[0]) {
+      snprintf(err, err_len, "GitHub: %s", msg);
+    } else {
+      snprintf(err, err_len, "GitHub response had no release tag");
+    }
     return false;
   }
   strncpy(tag, tag_name, tag_len - 1);
@@ -141,8 +200,69 @@ static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_
   return true;
 }
 
+static bool fetchLatestReleaseOnce(char *tag, size_t tag_len, char *url, size_t url_len, char *err,
+                                   size_t err_len) {
+  tag[0] = '\0';
+  url[0] = '\0';
+  PreferIpv4ClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  if (!http.begin(client, kGithubLatestReleaseUrl)) {
+    snprintf(err, err_len, "HTTP/TLS download error (GitHub request failed)");
+    return false;
+  }
+  applyGithubHeaders(http);
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    formatRateLimitError(http, code, err, err_len);
+    http.end();
+    return false;
+  }
+
+  // Read through HTTPClient so Content-Length and chunked bodies are decoded.
+  // Parsing the raw WiFiClient stream skipped that decoder and could yield a
+  // JSON object without tag_name, which surfaced as "Release tag missing."
+  static char body[12288];
+  BoundedPrint sink(body, sizeof(body));
+  const int written = http.writeToStream(&sink);
+  http.end();
+  if (written < 0) {
+    snprintf(err, err_len, "GitHub body read failed (%d)", written);
+    return false;
+  }
+  if (sink.overflow() || sink.used() == 0) {
+    snprintf(err, err_len, sink.used() == 0 ? "GitHub returned an empty body"
+                                            : "GitHub response was too large to parse");
+    return false;
+  }
+  return parseReleaseJson(body, tag, tag_len, url, url_len, err, err_len);
+}
+
+static bool fetchLatestRelease(char *tag, size_t tag_len, char *url, size_t url_len, char *err,
+                               size_t err_len) {
+  if (fetchLatestReleaseOnce(tag, tag_len, url, url_len, err, err_len)) {
+    return true;
+  }
+  Serial.printf("OTA check failed (%s), retrying once\n", err);
+  delay(400);
+  return fetchLatestReleaseOnce(tag, tag_len, url, url_len, err, err_len);
+}
+
+static void recordLastCheckLocked() {
+  g_status.last_check_unix = wifiUnixTime();
+  g_status.last_check[0] = '\0';
+  if (g_status.last_check_unix) {
+    wifiFormatTime(g_status.last_check, sizeof(g_status.last_check), "%Y-%m-%d %H:%M");
+  }
+}
+
 static void runCheck() {
   lock();
+  if (g_check_running) {
+    unlock();
+    return;
+  }
+  g_check_running = true;
   g_status.checking = true;
   g_status.error[0] = '\0';
   unlock();
@@ -150,7 +270,9 @@ static void runCheck() {
   if (!wifiIsConnected()) {
     lock();
     g_status.checking = false;
+    g_check_running = false;
     strncpy(g_status.error, "Wi-Fi is not connected", sizeof(g_status.error) - 1);
+    recordLastCheckLocked();
     unlock();
     return;
   }
@@ -162,6 +284,8 @@ static void runCheck() {
 
   lock();
   g_status.checking = false;
+  g_check_running = false;
+  recordLastCheckLocked();
   if (!ok) {
     strncpy(g_status.error, err, sizeof(g_status.error) - 1);
     g_status.update_available = false;
@@ -203,7 +327,7 @@ static void runInstall() {
 
   epaperPauseForOta();
 
-  WiFiClientSecure client;
+  PreferIpv4ClientSecure client;
   client.setInsecure();
   HTTPClient http;
   if (!http.begin(client, url)) {
@@ -369,6 +493,10 @@ void otaRequestCheck() {
     return;
   }
   lock();
+  if (g_check_running || g_status.checking || g_status.updating) {
+    unlock();
+    return;
+  }
   g_status.checking = true;
   g_status.error[0] = '\0';
   unlock();

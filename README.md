@@ -22,7 +22,7 @@ Native C++ firmware (**PlatformIO + `pioarduino`**) for the **AirQuality Station
 | HW-763 (TTP223) | Capacitive touch button |
 
 - **Board:** `esp32-c6-devkitc-1` (8 MB flash)
-- **Resource usage (`v2.4.0`):** RAM **32.4%** (106,240 / 327,680 B), Flash **48.6%** (1,529,911 / 3,145,728 B)
+- **Resource usage (`v2.5.0`):** RAM **37.5%** (123,024 / 327,680 B), Flash **49.3%** (1,551,399 / 3,145,728 B). The OTA app slot is 3,145,728 B, so the image still fits with comfortable headroom.
 
 ### Wiring Diagram
 
@@ -94,7 +94,7 @@ A short press of the GPIO3 touch button opens the info/QR page; holding it for 1
 - **Zero hardcoded secrets:** Wi-Fi, MQTT, webhook, thresholds, static IP, and optional WebUI credentials are stored in NVS via the built-in WebUI or AP captive portal
 - **Dedicated Captive Portal Wi-Fi setup (`v2.1.2`):** In AP mode the iPhone/Android captive page is a compact Wi-Fi-only form. Nearby SSIDs are pre-scanned before the hotspot starts and served from cache, with a non-blocking Rescan so the `AirQuality-Station` AP stays connected. After joining LAN Wi-Fi, `GET /` serves the full three-tab WebUI.
 - **Captive-portal Wi-Fi scan and live connection test:** SSID dropdown, AP+STA credential check with success/failure banners, and `/api/wifi/status` so a wrong password no longer drops the setup AP without feedback
-- **Graphical WebUI (`v2.4.0`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with a custom device name, English/German language, °C/°F display conversion, overall air-quality status, dew point and absolute humidity, `1 h` / `6 h` / `24 h` chart zoom, Min/Max/Avg legends, larger 2-column charts, hover tooltips, metric info popovers that include live Info/Warn thresholds, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IP, optional HTTP Basic Auth, factory reset, CSV 24h history export on Settings, and GitHub OTA with automatic update checks plus detailed red error reasons. The header shows an SVG Wi-Fi icon and hides MQTT/Webhook badges unless they are in error. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
+- **Graphical WebUI (`v2.5.0`):** Three tabs (`AirQuality`, `Thresholds`, `Settings`) with a custom device name, English/German language, °C/°F display conversion, overall air-quality status, dew point and absolute humidity, `1 h` / `6 h` / `24 h` chart zoom, Min/Max/Avg legends, larger 2-column charts, hover tooltips that include Info/Warn thresholds, OK/Info/Warn badges, Info (amber) and Warn (red) threshold lines, DHCP/static IPv4, IPv6 auto/static, optional HTTP Basic Auth, factory reset, CSV 24h history export on Settings, System Info, and GitHub OTA with automatic update checks plus detailed red error reasons. The header shows an SVG Wi-Fi icon, a digital Touch button, and hides MQTT/Webhook badges unless they are in error. Background polling pauses on Thresholds and Settings so editing never jumps. Internal temperatures stay in °C for Homey Pro and MQTT.
 - **Two-level thresholds:** Info and Warn limits are stored in NVS. The Thresholds tab shows each metric as a card with an Optimal pill and an aligned Info/Warn Min/Max matrix. Warn thresholds keep driving e-paper, MQTT, and Homey `alerts` booleans; Info thresholds are WebUI guidance. `/api/status` still exposes the original Warn field names for Homey Pro.
 - **Smart-home integrations:** Home Assistant **MQTT Auto-Discovery**, local **REST JSON API**, optional **HTTP webhook**, mDNS (`airquality-station.local`), and companion **Homey Pro App**
 - **HTTP OTA:** Upload new `firmware.ota.bin` images directly from the WebUI, or check/install the latest GitHub Release (`firmware.ota.bin`) with live progress
@@ -130,7 +130,7 @@ After the station joins the LAN, open **`http://airquality-station.local/`** (or
 
 ![WebUI AirQuality tab with live sensor cards, OK/Info/Warn badges, and 24-hour trend charts](docs/images/webui-airquality.png)
 
-The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** / **Warn**) that includes a zoomed OK/Info/Warn timeline computed in the browser from `/api/history` and the active thresholds, plus a `1 h` | `6 h` | `24 h` chart zoom selector. A **Derived Climate** strip shows dew point and absolute humidity calculated from temperature and relative humidity. Each SEN55 card then shows a white **Temperature** / **VOC** / **NOx** / PM heading, the current value and unit, a top-right status badge (**OK** green, **Info** amber, **Warn** red), a trend chart for the selected window, and `Min · Max · Avg` (`Ø` in German). The circular `(i)` popover explains the metric and lists the live Info and Warn thresholds. Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale.
+The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** / **Warn**) whose background follows the live status: card blue when OK, amber tint when Info, red tint when Warn. The banner includes a taller OK/Info/Warn timeline computed in the browser from `/api/history` and the active thresholds, plus a `1 h` | `6 h` | `24 h` chart zoom selector. A **Derived Climate** strip shows dew point and absolute humidity with the same white 18 px headings and `(i)` buttons as the metric cards. Each SEN55 card then shows a white **Temperature** / **VOC** / **NOx** / PM heading, the current value and unit, a top-right status badge (**OK** green, **Info** amber, **Warn** red), a trend chart for the selected window, and `Min · Max · Avg` (`Ø` in German). Hover or touch tooltips show the sample value plus the live Info and Warn thresholds (temperature converted to °F when selected). Amber dashed lines mark Info thresholds and red dashed lines mark Warn thresholds. VOC and NOx cards also show the Sensirion `1–500` index scale. The Info / Warn line legend sits at the bottom of this tab.
 
 ### Thresholds
 
@@ -138,7 +138,7 @@ The AirQuality tab opens with an overall air-quality banner (**OK** / **Info** /
 
 The Thresholds tab presents each metric as a card with an **Optimal** recommendation pill and aligned **Info** / **Warn** rows. Temperature and humidity use editable `Min`/`Max` limits. VOC, NOx, and PM1.0–PM10 use a `Max` limit; VOC and NOx cards show a `1–500` scale badge. Warn limits drive the e-paper alerts, MQTT, and Homey `alerts` flags. Info limits are WebUI guidance.
 
-Hysteresis is configurable in its own card in the thresholds grid. The circular **`(i)`** button opens the same floating popover used on AirQuality cards and explains how hysteresis keeps alerts from flickering when a reading sits on a threshold. Temperature and Humidity keep **Min** / **Max** headers; VOC, NOx, and PM rows omit the unused `Max` label. Each input shows its unit inline. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
+Hysteresis is configurable in its own card in the thresholds grid. The circular **`(i)`** button opens the same floating popover used on AirQuality cards and explains how hysteresis keeps alerts from flickering when a reading sits on a threshold. Temperature and Humidity keep **Min** / **Max** headers; VOC, NOx, and PM rows omit the unused `Max` label. Each input shows its unit inline. VOC and NOx cards keep the `1–500` scale badge; other cards omit the duplicate top-right unit. **Save Thresholds** writes the values to NVS. **Reset to Recommended Defaults** loads the firmware defaults so they can be reviewed before saving.
 
 ### Settings
 
@@ -147,17 +147,20 @@ Hysteresis is configurable in its own card in the thresholds grid. The circular 
 The Settings tab groups the station configuration into cards:
 
 - **Wi-Fi:** nearby-network scanner, manual SSID entry, and captive-portal setup
-- **Network:** DHCP or static IP, plus the current address, MAC, RSSI, and mDNS name
+- **Network:** DHCP or static IPv4, IPv6 `off` / `auto` (SLAAC) / `static` ULA, optional **WebUI URL** for reverse-proxy access, plus the current IPv4/IPv6 addresses, MAC, RSSI, and mDNS name
 - **Device name:** custom friendly name used by the WebUI, e-paper header, MQTT discovery, Basic Auth realm, and mDNS hostname
 - **Authentication:** optional HTTP Basic Auth for the WebUI and protected APIs, with Active/Off status
-- **MQTT:** Home Assistant MQTT auto-discovery broker settings
-- **Webhook:** optional HTTP JSON push, including Homey Pro flows
-- **Display:** temperature software offset and full-refresh interval
+- **MQTT:** Home Assistant MQTT auto-discovery broker settings (hostname or IPv6 literal)
+- **Webhook:** optional HTTP JSON push, including Homey Pro flows and IPv6 URLs such as `http://[fd00::1]:8080/path`
+- **Display:** temperature software offset, full-refresh interval, and the read-only 60 s E-Paper update interval
 - **SEN55 Auto-Clean:** automatic fan cleaning every 7 days, plus **Clean SEN55 Fan Now**
+- **System Info:** live CPU load, heap, app-partition, and LittleFS usage with peaks since boot
 - **Configuration Backup:** JSON export/import of NVS settings (secrets omitted)
 - **History Export:** **CSV 24h** download of the history ring buffer
-- **Firmware Update:** opening Settings automatically checks GitHub Releases; one-click OTA (`firmware.ota.bin`) shows live progress or a detailed red error, and a manual upload remains available
+- **Firmware Update:** opening Settings automatically checks GitHub Releases; **Last checked** shows the localized time of the latest GitHub check; one-click OTA (`firmware.ota.bin`) shows live progress or a detailed red error, and a manual upload remains available
 - **Factory Reset:** confirmation dialog, then `POST /api/factory-reset` erases NVS settings and Wi-Fi credentials and reboots into AP setup mode
+
+The top-right header **Touch** button is blue at rest. A short hardware press on GPIO3, or a mouse click on the button, turns it green for 1 s and opens the E-Paper device-info page. Holding the hardware button keeps the header button green for the whole hold. A mouse click never starts the 10 s Wi-Fi reset.
 
 ---
 
@@ -180,6 +183,38 @@ esptool.py --chip esp32c6 write_flash 0x0 firmware.factory.bin
 ### First Boot & Wi-Fi Setup
 
 On first boot with empty NVS, the station starts an open Wi-Fi access point named **`AirQuality-Station`**. Connect to it; the captive portal opens a lightweight **Wi-Fi Setup** page (`v2.1.2`). Pick or type your SSID and save. The station keeps the AP up while it tests the LAN connection and reports success (with the new IP) or a failure reason. Once connected, open **`http://airquality-station.local/`** (or the IP shown on the E-Paper info page / GPIO3 QR code). If Wi-Fi needs to be changed later, hold the GPIO3 touch button for 10 seconds to reset credentials and reopen the captive portal.
+
+---
+
+## Networking
+
+The station is dual-stack on the LAN Wi-Fi STA interface. The captive-portal AP stays IPv4-only.
+
+### IPv6
+
+- Default **IPv6 mode** is `auto` (SLAAC). After STA connect the firmware calls `WiFi.enableIPv6()` so the ESP32-C6 can take a link-local address and any prefix advertised by the router, including a ULA such as `fd00:dead:beef:20::/64`.
+- **Static** mode stores an address (for example `fd00:dead:beef:20::50`), prefix length (default 64), optional IPv6 gateway, and optional IPv6 DNS. The address is applied on the STA interface with `esp_netif_add_ip6_address()` after connect/reconnect.
+- **Off** disables IPv6 on STA.
+- IPv4 DHCP/static settings are unchanged.
+- `GET /api/status` lists every current IPv6 address in the `ipv6` array (`link_local`, `ula`, `global`, and whether the address is the configured static address). The Settings network card and the E-Paper device-info page show the same addresses.
+- The Arduino `WebServer` in Core 3.3.13 binds a dual-stack IPv6 socket (`::` with IPv4-mapped IPv4), so both `http://10.0.20.50/` and `http://[fd00:dead:beef:20::50]/` reach the WebUI when those addresses exist.
+- mDNS announces the hostname and also enables/announces IPv6 (AAAA) on the STA interface.
+
+### IPv4 preference for internet targets
+
+Arduino Core 3.3.13 prefers AAAA lookups when the STA interface has a global or unique-local IPv6 address. On a ULA-only LAN with no public IPv6 that preference makes GitHub, NTP, and other internet hostnames hang. Firmware therefore resolves internet names to an **A / IPv4** address first and uses IPv6 only when the target is an IPv6 literal or has no A record. This applies to GitHub OTA check/download, NTP, MQTT broker hostnames, and webhook hostnames.
+
+### Reverse proxy (Nginx Proxy Manager)
+
+Point the proxy at the station **IPv4** address, for example `10.0.20.50:80`. Do not use an IPv6 ULA as the upstream unless the proxy host itself has working IPv6 routing to that VLAN.
+
+Manual `firmware.ota.bin` uploads are larger than the default Nginx body limit. In the proxy host **Advanced** config add:
+
+```nginx
+client_max_body_size 8m;
+```
+
+Set **WebUI URL** in Settings to the public HTTPS name, for example `https://airqualitystation.mnet.menrath.net`. The E-Paper device-info QR code and URL text then use that address. Leave the field empty to fall back to `http://<station-ip>/`.
 
 ---
 
@@ -208,11 +243,12 @@ Command topics:
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/status` | Live SEN55 readings, dew point, absolute humidity, Wi-Fi/MQTT state, firmware version, Warn `alerts`, Info `info_alerts`, `overall_status`, thresholds (Homey-compatible) |
+| `GET` | `/api/status` | Live SEN55 readings, dew point, absolute humidity, Wi-Fi/MQTT state, firmware version, Warn `alerts`, Info `info_alerts`, `overall_status`, thresholds (Homey-compatible), plus `web_url`, `display_interval_s`, `ipv6_mode`, `ipv6`, `system`, and `ota.last_check` |
 | `GET` | `/api/history` | 24 h ring buffer as JSON |
 | `POST` | `/api/refresh` | Trigger an immediate full E-Paper refresh |
-| `GET`/`POST` | `/api/settings` | Read or update device name, Wi-Fi, MQTT, webhook, Warn and Info thresholds, network, WebUI auth, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
-| `GET` | `/api/touch` | Live GPIO3 touch diagnostic: `{"pressed":bool,"raw":0/1,"armed":bool}` |
+| `GET`/`POST` | `/api/settings` | Read or update device name, Wi-Fi, MQTT, webhook, Warn and Info thresholds, IPv4/IPv6 network, `web_url`, WebUI auth, temperature offset, and refresh interval (omit password fields to keep existing secrets) |
+| `GET` | `/api/touch` | Live GPIO3 touch diagnostic: `{"pressed":bool,"raw":0/1,"armed":bool,"press_count":n,"last_press_ms":n}` |
+| `POST` | `/api/touch/press` | Same action as a short hardware touch (device-info page). Never starts the 10 s Wi-Fi reset. Requires Basic Auth when a password is set |
 | `GET` | `/api/wifi/scan` | Cached nearby SSIDs as `[{"ssid":"...","rssi":-55,"secure":true}]` (no blocking radio scan) |
 | `GET` | `/api/wifi/scan?rescan=1` | Start a non-blocking async rescan; returns `{"scanning":true,"networks":[...]}` |
 | `GET` | `/api/wifi/scan?status=1` | Async scan status: `{"scanning":bool,"networks":[...]}` |
@@ -226,7 +262,9 @@ Command topics:
 | `POST` | `/api/factory-reset` | Erase NVS settings and Wi-Fi credentials, then reboot into AP setup mode |
 | `POST` | `/update` | HTTP OTA firmware upload (`firmware.ota.bin` multipart) |
 
-When a WebUI password is set, `/`, `/api/settings`, `/api/touch`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, `/api/config/import`, and `/api/factory-reset` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `device_name`, `alerts`, `info_alerts`, `overall_status`, `dew_point`, `abs_humidity`, `thresholds` (including `hysteresis_pct`), and `ota` objects while keeping all v2.0.0 fields.
+When a WebUI password is set, `/`, `/api/settings`, `/api/touch`, `/api/touch/press`, `/update`, `/api/wifi/*`, `/api/ota/check`, `/api/ota/install`, `/api/config/export`, `/api/config/import`, and `/api/factory-reset` require HTTP Basic Auth. `GET /api/status`, `GET /api/history`, `GET /api/history.csv`, `POST /api/refresh`, and `POST /api/sen55/clean` stay open on the LAN for Homey Pro. `/api/status` includes `device_name`, `alerts`, `info_alerts`, `overall_status`, `dew_point`, `abs_humidity`, `thresholds` (including `hysteresis_pct`), `ota`, `system`, and `ipv6` while keeping all v2.0.0 fields.
+
+`system` reports `cpu_pct` / `cpu_peak_pct`, `heap_pct` / `heap_peak_pct` plus used/total/free/min-free KB, app partition `app_pct` and used/max MB, and LittleFS `fs_pct` plus used/total KB. CPU load uses FreeRTOS run-time stats on the ESP32-C6 idle task, with a 1 s idle-hook fallback, and is clamped to 0–100 %.
 
 ---
 

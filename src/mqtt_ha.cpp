@@ -11,6 +11,7 @@
 #include "climate.h"
 #include "config.h"
 #include "epaper.h"
+#include "net_util.h"
 #include "settings.h"
 #include "wifi_portal.h"
 
@@ -197,7 +198,14 @@ static bool connectMqtt() {
   if (!s.mqtt_enabled || s.mqtt_host[0] == '\0' || !wifiIsConnected()) {
     return false;
   }
-  g_mqtt.setServer(s.mqtt_host, s.mqtt_port);
+  IPAddress mqtt_ip;
+  if (netResolvePreferIpv4(s.mqtt_host, mqtt_ip)) {
+    g_mqtt.setServer(mqtt_ip, s.mqtt_port);
+  } else {
+    Serial.printf("MQTT DNS failed for '%s'\n", s.mqtt_host);
+    appStateSetMqtt(false);
+    return false;
+  }
   g_mqtt.setCallback(onMqttMessage);
   g_mqtt.setBufferSize(1024);
   g_mqtt.setKeepAlive(30);

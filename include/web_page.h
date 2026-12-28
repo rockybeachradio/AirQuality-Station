@@ -43,7 +43,7 @@ main{padding:16px;max-width:1440px;margin:auto}
 .card h2.aqtitle,.aqtitle{margin:0;font-size:18px;font-weight:700;color:#ffffff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ok{background:#14532d;color:#bbf7d0}.info{background:#78350f;color:#fde68a}.alert{background:#7f1d1d;color:#fecaca}
 svg.chart{width:100%;height:200px;display:block;margin-top:8px;background:#0e1728;border-radius:8px;touch-action:none}
-svg.chart.aqoverall{height:148px;margin-top:10px}
+svg.chart.aqoverall{height:180px;margin-top:10px}
 label{display:block;margin:.45rem 0 .15rem;color:var(--mut);font-size:.82rem}
 input,select,button{font-size:16px;touch-action:manipulation}
 input,select,button.btn{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--txt)}
@@ -62,7 +62,7 @@ button.sec{background:#1d2b44}
 #ghOtaMsg.otaerr{color:#ef4444;font-weight:700}
 small{color:var(--mut)}
 .scale{color:var(--mut);font-size:.75rem;min-height:1.1em;margin-top:-2px}
-.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:0 0 12px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:.78rem;margin:14px 0 0}
 .legend i{display:inline-block;width:18px;border-top:2px dashed;margin-right:6px;vertical-align:middle}
 .legend .info-line{border-color:#f59e0b}.legend .warn-line{border-color:#ef4444}
 .thcard{min-width:0;padding:12px 14px}
@@ -86,7 +86,7 @@ small{color:var(--mut)}
 .mpop{display:none;position:absolute;left:0;top:28px;z-index:9;width:min(300px,calc(100vw - 48px));padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #3b82f6;color:#e8eef8;font-size:.8rem;line-height:1.45;box-shadow:0 10px 24px rgba(0,0,0,.45)}
 .mpop.show{display:block}
 .chartwrap{position:relative}
-.charttip{display:none;position:absolute;z-index:6;min-width:148px;max-width:220px;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #334155;color:#e8eef8;font-size:.75rem;line-height:1.4;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.charttip{display:none;position:absolute;z-index:6;min-width:148px;max-width:280px;padding:8px 10px;border-radius:10px;background:#0b1220;border:1px solid #334155;color:#e8eef8;font-size:.75rem;line-height:1.4;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}
 .charttip.show{display:block}
 .charttip b{display:block;font-size:.82rem}
 .thactions{display:flex;flex-direction:column;gap:10px;margin-top:12px;max-width:420px}
@@ -106,9 +106,18 @@ button.danger{background:#b91c1c}
 .aqtop{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 22px}
 .aqstatus{flex:1 1 280px;padding:12px 14px;border-radius:14px;line-height:1.35;border:1px solid var(--line);background:#1d2b44;color:var(--txt)}
 .aqstatustxt{font-weight:700}
-.aqstatus.ok{background:#14532d;color:#dcfce7;border-color:#166534}
+.aqstatus.ok{background:#1d2b44;color:#e8eef8;border-color:#3b82f6}
 .aqstatus.info{background:#78350f;color:#fde68a;border-color:#92400e}
 .aqstatus.warn{background:#7f1d1d;color:#fee2e2;border-color:#991b1b}
+.touchbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:999px;background:#1e3a5f;color:#bfdbfe;font-size:.78rem;font-weight:700;cursor:pointer;flex:0 0 auto}
+.touchbtn.on{background:#14532d;color:#bbf7d0}
+.touchbtn svg{width:16px;height:16px;display:block}
+.sysgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.sysitem{background:#0e1728;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.sysitem b{display:block;font-size:1.05rem;margin-top:2px}
+.roval{padding:9px;border-radius:8px;border:1px solid var(--line);background:#0e1728;color:var(--mut)}
+#ipv6Box{display:none}
+#netIpv6{display:block;white-space:pre-wrap;word-break:break-all;font-weight:700}
 .zoomseg{display:flex;background:#152033;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:0 0 auto;align-self:flex-start;height:auto}
 .zoomseg button{width:auto;margin:0;border:0;border-radius:0;background:transparent;color:var(--txt);padding:10px 14px;font-weight:700;cursor:pointer}
 .zoomseg button.act{background:var(--acc)}
@@ -143,6 +152,10 @@ button.danger{background:#b91c1c}
       </span>
       <span class="pill off" id="mqttPill">MQTT</span>
       <span class="pill off" id="whPill">Webhook</span>
+      <button type="button" class="touchbtn" id="touchBtn" onclick="digitalTouchPress()" title="Touch" aria-label="Touch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a2 2 0 0 1 2 2V11h1.2a2.3 2.3 0 0 1 2.3 2.3V16a5 5 0 0 1-5 5h-.8A5.2 5.2 0 0 1 6.5 15.8V13A2 2 0 0 1 8.5 11H10V5.5a2 2 0 0 1 2-2z" fill="currentColor"/></svg>
+        <span data-i18n="touchShort">Touch</span>
+      </button>
       <button class="btn" style="width:auto;margin:0;padding:8px 12px" onclick="refreshEpd()" data-i18n="refreshEpd">Refresh E-Paper</button>
     </div>
   </div>
@@ -157,7 +170,7 @@ button.danger{background:#b91c1c}
     <div class="aqtop">
       <div class="aqstatus ok" id="aqStatus">
         <div class="aqstatustxt" id="aqStatusText">Air Quality: Good — All metrics optimal</div>
-        <div class="chartwrap" id="aqOverallWrap"><svg class="chart aqoverall" id="aqOverallChart" data-key="overall" viewBox="0 0 640 148" preserveAspectRatio="none"></svg><div class="charttip"></div></div>
+        <div class="chartwrap" id="aqOverallWrap"><svg class="chart aqoverall" id="aqOverallChart" data-key="overall" viewBox="0 0 640 180" preserveAspectRatio="none"></svg><div class="charttip"></div></div>
       </div>
       <div class="zoomseg" id="zoomSeg" role="group" aria-label="Chart zoom">
         <button type="button" data-h="1">1 h</button>
@@ -168,9 +181,9 @@ button.danger{background:#b91c1c}
     <p class="lbl" id="derivedTitle" data-i18n="derived">Derived Climate</p>
     <div class="derived" id="derived"></div>
     <div class="grid" id="cards"></div>
+    <p class="legend"><span><i class="info-line"></i><span data-i18n="info">Info</span></span><span><i class="warn-line"></i><span data-i18n="warnEpd">Warn (e-paper alerts)</span></span></p>
   </section>
   <section id="th" class="tab">
-    <p class="legend"><span><i class="info-line"></i><span data-i18n="info">Info</span></span><span><i class="warn-line"></i><span data-i18n="warnEpd">Warn (e-paper alerts)</span></span></p>
     <form id="thForm" onsubmit="saveThresholds(event)">
       <div class="thgrid" id="thCards"></div>
       <div class="card thactions">
@@ -216,6 +229,26 @@ button.danger{background:#b91c1c}
         <div class="meta"><span>MAC</span><b id="netMac">--</b></div>
         <div class="meta"><span>RSSI</span><b id="netRssi">--</b></div>
         <div class="meta"><span>mDNS</span><b id="netMdns">airquality-station.local</b></div>
+        <div class="meta"><span>IPv6</span><b id="netIpv6">--</b></div>
+        <label data-i18n="webUrl">WebUI URL</label>
+        <input id="web_url" maxlength="128" placeholder="https://airqualitystation.example" autocomplete="off">
+        <small data-i18n="webUrlHint">Optional public/proxy URL used by the E-Paper QR code. Leave empty to use the station IP.</small>
+        <label data-i18n="ipv6Mode">IPv6</label>
+        <select id="ipv6_mode" onchange="toggleIpv6()">
+          <option value="auto" data-i18n="ipv6Auto">Auto (SLAAC)</option>
+          <option value="static" data-i18n="ipv6Static">Static</option>
+          <option value="off" data-i18n="off">Off</option>
+        </select>
+        <div id="ipv6Box">
+          <label data-i18n="ipv6Addr">IPv6 address</label>
+          <input id="ipv6_addr" placeholder="fd00:dead:beef:20::50" autocomplete="off">
+          <div class="row">
+            <div><label data-i18n="ipv6Prefix">Prefix length</label><input id="ipv6_prefix" type="number" min="1" max="128" value="64"></div>
+            <div><label data-i18n="ipv6Gw">IPv6 gateway</label><input id="ipv6_gw" placeholder="" autocomplete="off"></div>
+          </div>
+          <label data-i18n="ipv6Dns">IPv6 DNS</label>
+          <input id="ipv6_dns" placeholder="" autocomplete="off">
+        </div>
         <label data-i18n="addressing">Addressing</label>
         <select id="use_dhcp" onchange="toggleStatic()"><option value="1">DHCP</option><option value="0" data-i18n="staticIp">Static IP</option></select>
         <div id="staticBox">
@@ -274,6 +307,8 @@ button.danger{background:#b91c1c}
         <input id="temp_offset" type="number" step="0.1" min="-10" max="10">
         <label data-i18n="fullRefresh">Full-refresh interval (updates)</label>
         <input id="full_refresh_every" type="number" min="1" max="120">
+        <label data-i18n="dispInterval">E-Paper update interval</label>
+        <div class="roval" id="dispIntervalVal">60 s</div>
         <label data-i18n="fanAuto">Automatic SEN55 fan cleaning</label>
         <select id="fan_auto_clean"><option value="1" data-i18n="fanOn">On (every 7 days)</option><option value="0" data-i18n="off">Off</option></select>
         <button class="btn" type="submit" data-i18n="saveDisp">Save display</button>
@@ -284,6 +319,16 @@ button.danger{background:#b91c1c}
         </div>
         <small id="dispMsg"></small>
       </form>
+
+      <div class="card" id="sysCard">
+        <h2 data-i18n="sysCard">System Info</h2>
+        <div class="sysgrid">
+          <div class="sysitem"><span class="lbl" data-i18n="cpuLoad">CPU load</span><b id="sysCpu">--</b></div>
+          <div class="sysitem"><span class="lbl" data-i18n="heapUse">RAM / heap</span><b id="sysHeap">--</b></div>
+          <div class="sysitem"><span class="lbl" data-i18n="appUse">App partition</span><b id="sysApp">--</b></div>
+          <div class="sysitem"><span class="lbl" data-i18n="fsUse">LittleFS</span><b id="sysFs">--</b></div>
+        </div>
+      </div>
 
       <div class="card">
         <h2 data-i18n="histCard">History Export</h2>
@@ -303,6 +348,7 @@ button.danger{background:#b91c1c}
       <div class="card">
         <h2 data-i18n="otaCard">Firmware Update (OTA)</h2>
         <div class="fwver" id="otaVer">Current Version: --</div>
+        <div class="lbl" id="otaLastCheck">Last checked: --</div>
         <button class="btn" type="button" onclick="checkGithubOta()" data-i18n="checkOta">Check for Update on GitHub</button>
         <small id="ghOtaMsg" data-i18n="otaHint">GitHub release status will appear here.</small>
         <div id="ghUpdateBox" style="display:none;margin-top:10px">
@@ -413,7 +459,14 @@ en:{
   aqOk:"Air Quality: Good — All metrics optimal",
   aqInfo:"Air Quality: Info — {m} outside optimal range",
   aqWarn:"Air Quality: Warning — {m} above warning threshold",
-  aqWait:"Air Quality: Waiting for sensor readings"
+  aqWait:"Air Quality: Waiting for sensor readings",
+  touchShort:"Touch",lastChecked:"Last checked",neverChecked:"never",
+  sysCard:"System Info",cpuLoad:"CPU load",heapUse:"RAM / heap",appUse:"App partition",fsUse:"LittleFS",
+  peak:"peak",dispInterval:"E-Paper update interval",
+  webUrl:"WebUI URL",webUrlHint:"Optional public/proxy URL used by the E-Paper QR code. Leave empty to use the station IP.",
+  ipv6Mode:"IPv6",ipv6Auto:"Auto (SLAAC)",ipv6Static:"Static",ipv6Addr:"IPv6 address",ipv6Prefix:"Prefix length",
+  ipv6Gw:"IPv6 gateway",ipv6Dns:"IPv6 DNS",invalidUrl:"Enter a valid http:// or https:// URL",
+  invalidIpv6:"Enter a valid IPv6 address"
 },
 de:{
   tabAq:"AirQuality",tabTh:"Schwellenwerte",tabSet:"Einstellungen",refreshEpd:"E-Paper aktualisieren",exportCsv:"CSV 24h",
@@ -471,7 +524,14 @@ de:{
   aqOk:"Raumluft: Gut — Alle Werte im optimalen Bereich",
   aqInfo:"Raumluft: Hinweis — {m} außerhalb des Optimalbereichs",
   aqWarn:"Raumluft: Warnung — {m} über Warnschwelle",
-  aqWait:"Raumluft: Warte auf Sensormesswerte"
+  aqWait:"Raumluft: Warte auf Sensormesswerte",
+  touchShort:"Touch",lastChecked:"Zuletzt geprüft",neverChecked:"nie",
+  sysCard:"Systeminfo",cpuLoad:"CPU-Last",heapUse:"RAM / Heap",appUse:"App-Partition",fsUse:"LittleFS",
+  peak:"Spitze",dispInterval:"E-Paper-Aktualisierungsintervall",
+  webUrl:"WebUI-URL",webUrlHint:"Optionale öffentliche/Proxy-URL für den E-Paper-QR-Code. Leer lassen, um die Stations-IP zu verwenden.",
+  ipv6Mode:"IPv6",ipv6Auto:"Auto (SLAAC)",ipv6Static:"Statisch",ipv6Addr:"IPv6-Adresse",ipv6Prefix:"Präfixlänge",
+  ipv6Gw:"IPv6-Gateway",ipv6Dns:"IPv6-DNS",invalidUrl:"Bitte eine gültige http:// oder https:// URL eingeben",
+  invalidIpv6:"Bitte eine gültige IPv6-Adresse eingeben"
 }};
 let status={}, settings={}, history=[], otaFile=null, apTabApplied=false, wifiScannedOnce=false, charts={}, otaCheckBusy=false;
 const ZOOM_KEY="aqs_chart_zoom";
@@ -527,36 +587,84 @@ function showTab(id){
   $("tabTh").classList.toggle("act",id==="th");
   $("tabSet").classList.toggle("act",id==="set");
   closePops();
-  if(id==="set") startTouchPoll(); else stopTouchPoll();
   if(id==="aq"){ loadStatus(); renderCards(); }
   if(id==="th"){ renderThresholdCards(); fillThresholds(); }
   if(id==="set"){
     if(!wifiScannedOnce){ wifiScannedOnce=true; scanWifi(false); }
     checkGithubOta();
+    refreshSysInfo();
+    startSysPoll();
+  }else{
+    stopSysPoll();
   }
 }
 let touchTimer=null;
-function stopTouchPoll(){
-  if(touchTimer){ clearInterval(touchTimer); touchTimer=null; }
+let lastPressCount=null;
+let touchGreenUntil=0;
+let sysTimer=null;
+function setTouchBtn(on){
+  const btn=$("touchBtn");
+  if(!btn) return;
+  const cls="touchbtn"+(on?" on":"");
+  if(btn.className!==cls) btn.className=cls;
 }
 function startTouchPoll(){
-  stopTouchPoll();
+  if(touchTimer) return;
   pollTouch();
-  touchTimer=setInterval(pollTouch, 500);
+  touchTimer=setInterval(pollTouch, 400);
+}
+function stopSysPoll(){
+  if(sysTimer){ clearInterval(sysTimer); sysTimer=null; }
+}
+function startSysPoll(){
+  stopSysPoll();
+  sysTimer=setInterval(refreshSysInfo, 3000);
 }
 async function pollTouch(){
-  if(!$("set").classList.contains("act")) return;
   try{
     const s=await fetch("/api/touch").then(r=>r.json());
-    const pill=$("touchPill");
-    if(!pill) return;
     const pressed=!!s.pressed;
-    const raw=Number(s.raw)===1?"HIGH":"LOW";
-    let txt=(pressed?t("touchPressed"):t("touchIdle"))+" · "+raw;
-    if(s.armed===false) txt+=" "+t("touchNotArmed");
-    setTxt("touchPill", txt);
-    const cls="pill"+(pressed?" on":"");
-    if(pill.className!==cls) pill.className=cls;
+    const count=Number(s.press_count||0);
+    if(lastPressCount===null) lastPressCount=count;
+    if(count>lastPressCount){
+      lastPressCount=count;
+      touchGreenUntil=Date.now()+1000;
+    }
+    const green=pressed || Date.now()<touchGreenUntil;
+    setTouchBtn(green);
+    const pill=$("touchPill");
+    if(pill && $("set").classList.contains("act")){
+      const raw=Number(s.raw)===1?"HIGH":"LOW";
+      let txt=(pressed?t("touchPressed"):t("touchIdle"))+" · "+raw;
+      if(s.armed===false) txt+=" "+t("touchNotArmed");
+      setTxt("touchPill", txt);
+      const cls="pill"+(pressed?" on":"");
+      if(pill.className!==cls) pill.className=cls;
+    }
+  }catch(e){}
+}
+async function digitalTouchPress(){
+  touchGreenUntil=Date.now()+1000;
+  setTouchBtn(true);
+  try{
+    await fetch("/api/touch/press",{method:"POST"});
+  }catch(e){}
+}
+function fmtSys(){
+  const sys=status.system||{};
+  const pct=v=>(v===null||v===undefined||Number.isNaN(Number(v)))?"--":(Number(v).toFixed(1)+"%");
+  setTxt("sysCpu", pct(sys.cpu_pct)+" · "+t("peak")+" "+pct(sys.cpu_peak_pct));
+  setTxt("sysHeap", pct(sys.heap_pct)+" · "+t("peak")+" "+pct(sys.heap_peak_pct)+" · "+(sys.heap_used_kb??"--")+"/"+(sys.heap_total_kb??"--")+" KB");
+  setTxt("sysApp", pct(sys.app_pct)+" · "+(sys.app_used_mb??"--")+"/"+(sys.app_total_mb??"--")+" MB");
+  setTxt("sysFs", pct(sys.fs_pct)+" · "+(sys.fs_used_kb??"--")+"/"+(sys.fs_total_kb??"--")+" KB");
+}
+async function refreshSysInfo(){
+  if(!$("set") || !$("set").classList.contains("act")) return;
+  try{
+    status=await fetch("/api/status").then(r=>r.json());
+    fmtSys();
+    renderNetLive();
+    renderGithubOta(status.ota||{});
   }catch(e){}
 }
 function beyond(v,lo,hi){
@@ -679,7 +787,7 @@ function overallColor(level){
   return level==="warn"?"#ef4444":(level==="info"?"#f59e0b":"#22c55e");
 }
 function overallChart(){
-  const w=640,h=148,pl=46,pr=10,pt=12,pb=24;
+  const w=640,h=180,pl=52,pr=12,pt=16,pb=28;
   const meta=histMeta();
   const vis=visibleHistory();
   const pts=[];
@@ -704,7 +812,7 @@ function overallChart(){
   const grid=levels.map(lv=>{
     const y=yOf(lv.n);
     return `<line x1="${pl}" y1="${y.toFixed(1)}" x2="${w-pr}" y2="${y.toFixed(1)}" stroke="#24344d" stroke-width="1"/>
-      <text x="${pl-6}" y="${(y+3).toFixed(1)}" text-anchor="end" fill="${lv.color}" font-size="11">${lv.label}</text>`;
+      <text x="${pl-6}" y="${(y+4).toFixed(1)}" text-anchor="end" fill="${lv.color}" font-size="13">${lv.label}</text>`;
   }).join("");
   let steps="", areas="";
   for(let i=0;i<pts.length;i++){
@@ -846,7 +954,7 @@ function showTip(svg, ev){
   }else{
     const level=levelForValue(st.m, best.raw);
     const label=level==="warn"?t("warn"):(level==="info"?t("info"):t("ok"));
-    tip.innerHTML=`<b>${when}</b>${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}`;
+    tip.innerHTML=`<b>${when}</b>${fmt(best.v, st.m.d)} ${unitOf(st.m)} · ${label}<br>${thSummary(st.m)}`;
   }
   tip.classList.add("show");
   const px=(best.x/st.w)*rect.width, py=(best.y/st.h)*rect.height;
@@ -897,13 +1005,13 @@ function renderAqChrome(){
   const ahShown=(ah===null||ah===undefined||Number.isNaN(Number(ah)))?"--":fmt(ah,1);
   const derived=$("derived");
   if(derived){
-    derived.innerHTML=`<div class="card"><div class="mhead"><div class="lbl">${t("dewPoint")}</div>
+    derived.innerHTML=`<div class="card"><div class="aqhead"><div class="mhead"><h2 class="aqtitle">${t("dewPoint")}</h2>
       <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
-      <div class="mpop" role="note">${t("infoDew")}</div></div>
+      <div class="mpop" role="note">${t("infoDew")}</div></div></div>
       <div class="val">${dewShown} <small>${dewUnit}</small></div></div>
-      <div class="card"><div class="mhead"><div class="lbl">${t("absHum")}</div>
+      <div class="card"><div class="aqhead"><div class="mhead"><h2 class="aqtitle">${t("absHum")}</h2>
       <button type="button" class="infobtn" aria-label="${t("metricInfo")}" aria-expanded="false">i</button>
-      <div class="mpop" role="note">${t("infoAbs")}</div></div>
+      <div class="mpop" role="note">${t("infoAbs")}</div></div></div>
       <div class="val">${ahShown} <small>g/m³</small></div></div>`;
   }
 }
@@ -966,9 +1074,9 @@ function renderThresholdCards(){
     const warn=dual
       ? `<span class="thlvl th-warn">${t("warn")}</span>${thInput(m.lo, step, name+" Warn min", unit)}${thInput(m.hi, step, name+" Warn max", unit)}`
       : `<span class="thlvl th-warn">${t("warn")}</span>${thInput(m.hi, step, name+" Warn max", unit)}`;
-    const badge=m.scale||unit;
+    const badge=m.scale?`<span class="unitbadge">${m.scale}</span>`:"";
     return `<div class="card thcard">
-      <div class="thhead"><h2>${name}</h2><span class="unitbadge">${badge}</span></div>
+      <div class="thhead"><h2>${name}</h2>${badge}</div>
       <p class="optpill">${t("optimal")}: ${optOf(m)}</p>
       <div class="thmx ${dual?"mm":"mx"}">${head}${info}${warn}</div>
     </div>`;
@@ -991,10 +1099,45 @@ function fillSettings(){
   setVal("ui_lang", settings.ui_lang==="de"?"de":"en");
   setVal("temp_unit", settings.temp_unit==="F"?"F":"C");
   setVal("device_name", settings.device_name||"AirQuality Station");
+  setVal("web_url", settings.web_url||"");
+  setVal("ipv6_mode", settings.ipv6_mode||"auto");
+  setVal("ipv6_addr", settings.ipv6_addr||"");
+  setVal("ipv6_prefix", settings.ipv6_prefix||64);
+  setVal("ipv6_gw", settings.ipv6_gw||"");
+  setVal("ipv6_dns", settings.ipv6_dns||"");
+  setTxt("dispIntervalVal", String(settings.display_interval_s||status.display_interval_s||60)+" s");
   fillAuthStatus();
   applyDeviceName();
   setTxt("netMdns", mdnsHost(settings.device_name||status.device_name)+".local");
   toggleStatic();
+  toggleIpv6();
+}
+function toggleIpv6(){
+  const box=$("ipv6Box");
+  if(box) box.style.display=($("ipv6_mode")&&$("ipv6_mode").value==="static")?"block":"none";
+}
+function ipv6ListText(){
+  const list=status.ipv6;
+  if(!Array.isArray(list) || !list.length) return "--";
+  return list.map(x=>x.addr+(x.type?(" ("+x.type+")"):"")).join("\n");
+}
+function renderNetLive(){
+  setTxt("netIp", status.ip||"--");
+  setTxt("netMac", status.mac||"--");
+  setTxt("netRssi", (status.rssi??"--")+" dBm");
+  const el=$("netIpv6");
+  if(el) el.textContent=ipv6ListText();
+  const ver=String(status.firmware||"").replace(/^v/,"");
+  setTxt("otaVer", t("currentVer")+": v"+(ver||"--"));
+  const ota=status.ota||{};
+  let checked=t("neverChecked");
+  if(ota.last_check_unix){
+    checked=formatAbs(ota.last_check_unix);
+  }else if(ota.last_check){
+    checked=ota.last_check;
+  }
+  setTxt("otaLastCheck", t("lastChecked")+": "+checked);
+  fmtSys();
 }
 function fillAuthStatus(){
   const on=!!settings.web_password_set;
@@ -1052,11 +1195,7 @@ async function loadStatus(){
   }
   const onEdit=pauseBackgroundPoll();
   if(!onEdit || startedOnEdit){
-    setTxt("netIp", status.ip||"--");
-    setTxt("netMac", status.mac||"--");
-    setTxt("netRssi", (status.rssi??"--")+" dBm");
-    const ver=String(status.firmware||"").replace(/^v/,"");
-    setTxt("otaVer", t("currentVer")+": v"+(ver||"--"));
+    renderNetLive();
     renderGithubOta(status.ota||{});
   }
   if(status.ap && !apTabApplied){showTab("set"); apTabApplied=true;}
@@ -1194,9 +1333,33 @@ async function saveLangUnits(ev){
     await fetch("/api/refresh",{method:"POST"});
   }
 }
-function saveNet(ev){ev.preventDefault();postSettings({
-  use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value
-},"netMsg")}
+function validWebUrl(v){
+  v=String(v||"").trim();
+  if(!v) return true;
+  return /^https?:\/\/[^\s\/$.?#].[^\s]*$/i.test(v);
+}
+function validIpv6(v){
+  v=String(v||"").trim().replace(/^\[/,"").replace(/\]$/,"");
+  if(!v) return false;
+  return /^[0-9a-fA-F:]+$/.test(v) && v.includes(":");
+}
+function saveNet(ev){
+  ev.preventDefault();
+  const web_url=($("web_url").value||"").trim();
+  if(!validWebUrl(web_url)){ $("netMsg").textContent=t("invalidUrl"); return; }
+  const ipv6_mode=$("ipv6_mode").value||"auto";
+  const body={
+    use_dhcp:$("use_dhcp").value==="1",static_ip:$("static_ip").value,gateway:$("gateway").value,subnet:$("subnet").value,dns:$("dns").value,
+    web_url, ipv6_mode, ipv6_addr:($("ipv6_addr").value||"").trim(), ipv6_prefix:+$("ipv6_prefix").value||64,
+    ipv6_gw:($("ipv6_gw").value||"").trim(), ipv6_dns:($("ipv6_dns").value||"").trim()
+  };
+  if(ipv6_mode==="static"){
+    if(!validIpv6(body.ipv6_addr) || body.ipv6_prefix<1 || body.ipv6_prefix>128){ $("netMsg").textContent=t("invalidIpv6"); return; }
+    if(body.ipv6_gw && !validIpv6(body.ipv6_gw)){ $("netMsg").textContent=t("invalidIpv6"); return; }
+    if(body.ipv6_dns && !validIpv6(body.ipv6_dns)){ $("netMsg").textContent=t("invalidIpv6"); return; }
+  }
+  postSettings(body,"netMsg");
+}
 function saveAuth(ev){ev.preventDefault();
   const body={web_user:$("web_user").value};
   if($("web_clear") && $("web_clear").checked) body.web_password_clear=true;
@@ -1248,7 +1411,7 @@ function onSsidSel(){
 function rssiBars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
 function fillSsidSel(nets){
   const cur=$("wifi_ssid").value;
-  let html=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid}  ${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
+  let html=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${rssiBars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");
   html+=`<option value="__manual__">${t("manualSsidOpt")}</option>`;
   $("ssidSel").innerHTML=html;
   if(cur && [...$("ssidSel").options].some(o=>o.value===cur)) $("ssidSel").value=cur;
@@ -1328,8 +1491,10 @@ document.querySelectorAll("#zoomSeg button").forEach(btn=>{ btn.onclick=()=>setC
 renderThresholdCards();
 applyI18n();
 loadStatus(); loadSettings(); loadHistory();
+startTouchPoll();
 setInterval(()=>{ if(!pauseBackgroundPoll()) loadStatus(); }, 5000);
 setInterval(()=>{ if(!pauseBackgroundPoll()) loadHistory(); }, 60000);
+setInterval(()=>{ if(Date.now()>=touchGreenUntil){ const btn=$("touchBtn"); if(btn && !btn.classList.contains("on")) return; pollTouch(); } }, 250);
 </script>
 </body>
 </html>
@@ -1355,7 +1520,7 @@ button{cursor:pointer;border:0;font-weight:700;margin-top:10px}.pri{background:#
 </style></head><body>
 <form onsubmit="save(event)">
 <h1>AirQuality Station — Wi-Fi Setup</h1>
-<p>Firmware v2.4.0</p>
+<p>Firmware v2.5.0</p>
 <label>Network</label>
 <select id="sel" onchange="pick()"></select>
 <button class="sec" type="button" onclick="scan(1)">Rescan</button>
@@ -1377,7 +1542,7 @@ const $=i=>document.getElementById(i);
 function bars(r){return r>=-55?"▂▄▆":r>=-67?"▂▄":r>=-75?"▂":"·"}
 function pick(){const v=$("sel").value;if(v==="__manual__"){$("m").style.display="block"}else{$("m").style.display="none";if(v)$("ssid").value=v}}
 function togglePw(){const p=$("pw"),b=$("pwToggle");if(p.type==="password"){p.type="text";b.textContent="Hide"}else{p.type="password";b.textContent="Show"}}
-function fill(nets){const cur=$("ssid").value;let h=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid} ${bars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");h+=`<option value="__manual__">Manual SSID...</option>`;$("sel").innerHTML=h;if(cur&&[...$("sel").options].some(o=>o.value===cur))$("sel").value=cur;else if(!cur&&$("sel").options.length){$("sel").selectedIndex=0;pick()}}
+function fill(nets){const cur=$("ssid").value;let h=(nets||[]).map(n=>`<option value="${String(n.ssid).replace(/"/g,"&quot;")}">${n.ssid}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${bars(n.rssi)} ${n.rssi} dBm ${n.secure?"🔒":""}</option>`).join("");h+=`<option value="__manual__">Manual SSID...</option>`;$("sel").innerHTML=h;if(cur&&[...$("sel").options].some(o=>o.value===cur))$("sel").value=cur;else if(!cur&&$("sel").options.length){$("sel").selectedIndex=0;pick()}}
 async function pollScan(){for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,400));const s=await fetch("/api/wifi/scan?status=1").then(r=>r.json());if(!s.scanning)return s.networks||[]}return[]}
 async function scan(re){$("sel").innerHTML="<option>Scanning…</option>";try{if(re){await fetch("/api/wifi/scan?rescan=1");fill(await pollScan());return}const n=await fetch("/api/wifi/scan").then(r=>r.json());fill(Array.isArray(n)?n:(n.networks||[]))}catch(e){$("sel").innerHTML=`<option value="__manual__">Manual SSID...</option>`;$("m").style.display="block"}}
 function ban(c,t){const b=$("b");b.className="s "+c;b.innerHTML=t}
